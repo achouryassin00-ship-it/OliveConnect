@@ -214,6 +214,17 @@ Regroupement planifié de demandes de récolte et des ressources mobilisées sur
 
 ---
 
+### 3.7. Collections Jour 8 (Pressoir, Indicateurs & Alertes — Ben Ayed)
+
+- **Ajout sur `parcelles`** : champs optionnels `indiceMaturite` (`Double`, `0.0..1.0`) et `dateReleveMaturite` (`Date` UTC) permettant au traitement planifié d'évaluer la maturité par rapport à `varietes.seuilMaturite`.
+- **`pressoirs`** : `_id`, `code` (unique), `nom`, `commune`, `localisation` (GeoJSON `Point`), `capaciteTotaleKg`, `capaciteUtiliseeKg` (mise à jour atomique via `findAndModify` + `$expr`), `statut` (`OUVERT`, `SATURE`, `MAINTENANCE`, `FERME`), `actif`, `@Version`, audit UTC.
+- **`receptions`** : `_id`, `reference` (`RCP-YYYY-XXXXXXXX`), `pressoirId`, `tourneeId` (unique), `benneIds`, `lignes` (`LigneReception` embarquant `quantiteEstimeeKg`, `quantiteDeclareeTerrainKg`, `poidsMesurePressoirKg`), `quantiteEstimeeTotaleKg`, `quantiteDeclareeTotaleKg`, `quantiteReserveeKg`, `tourneePartielle`, `recoltesNonCollecteesIds`, `statut` (`RECEPTIONNEE`, `PESEE`), `idempotencyKey`, `requestHash`, auteur (`receptionneParId`/`Nom`/`Role`), `horodatageReception`, `@Version`, audit UTC.
+- **`pesees`** : `_id`, `reference` (`PES-YYYY-XXXXXXXX`), `receptionId`, `pressoirId`, `tourneeId`, `recolteId`, `unite` (`KG`), `poidsBrutKg`, `tareKg`, `poidsInitialKg` (immuable), `poidsNetKg` (courant), `quantiteEstimeeKg`, `quantiteDeclareeTerrainKg`, `ecartTerrainKg`, `ecartTerrainPct`, `niveauEcart`, `ecartSignificatif`, `motifEcart`, `corrigee`, `corrections` (`CorrectionPesee[]` : `valeurInitialeKg`, `nouvelleValeurKg`, `unite`, `motif`, auteur, `horodatage`), `qualite` & `qualiteHistorique` (`EvaluationQualite[]`), `idempotencyKey`, `requestHash`, auteur, `horodatagePesee`, `@Version`, audit UTC.
+- **`alertes`** : `_id`, `categorie` (`MATURITE`), `severite` (`ELEVEE`, `URGENTE`), `statut` (`OUVERTE`, `TRAITEE`), `titre`, `message`, `vergerId`, `proprietaireId`, `parcelleId`, `varieteId`, `indiceMaturite`, `seuilMaturite`, `cleDeduplication`, `horodatageDetection`, `traiteeParId`/`Nom`, `motifTraitement`, `horodatageTraitement`, `@Version`, audit UTC.
+- **`scheduler_locks`** : `_id` (`"maturite-alert-job"`), `owner`, `lockedAt`, `lockedUntil` — verrou distribué acquis atomiquement par `findAndModify` pour garantir l'exclusion mutuelle des tâches `@Scheduled`.
+
+---
+
 ## 4. Index MongoDB et Requêtes associées
 
 Les index sont créés de manière explicite et idempotente au démarrage de l'application via `MongoIndexConfig` :
@@ -240,6 +251,21 @@ Les index sont créés de manière explicite et idempotente au démarrage de l'a
 | `tournees` | `idx_tournees_ouvrier_debut_fin` | `{ "ouvrierIds": 1, "debut": 1, "fin": 1 }` | Détection chevauchement ouvriers |
 | `tournees` | `idx_tournees_statut_debut` | `{ "statut": 1, "debut": 1 }` | Planning et filtrage par fenêtre temporelle |
 | `tournees` | `idx_tournees_recolte` | `{ "recolteIds": 1 }` | Unicité récolte par tournée active (TOU-14) |
+| `pressoirs` | `idx_pressoirs_code_unique` | `{ "code": 1 }` (unique) | Unicité et recherche par code pressoir |
+| `pressoirs` | `idx_pressoirs_actif_statut` | `{ "actif": 1, "statut": 1 }` | Filtrage des pressoirs ouverts |
+| `pressoirs` | `idx_pressoirs_localisation_2dsphere` | `{ "localisation": "2dsphere" }` | Orientation géographique des tournées vers les pressoirs |
+| `receptions` | `idx_receptions_reference_unique` | `{ "reference": 1 }` (unique) | Unicité de la référence `RCP-YYYY-XXXXXXXX` |
+| `receptions` | `idx_receptions_tournee_unique` | `{ "tourneeId": 1 }` (unique) | Anti-doublon atomique : 1 réception par tournée |
+| `receptions` | `idx_receptions_pressoir_horodatage` | `{ "pressoirId": 1, "horodatageReception": -1 }` | Consultation chronologique par pressoir |
+| `receptions` | `idx_receptions_idempotency_unique` | `{ "idempotencyKey": 1 }` (unique partiel si string) | Rejeu idempotent sur `POST /api/pressoir/receptions` |
+| `pesees` | `idx_pesees_reference_unique` | `{ "reference": 1 }` (unique) | Unicité de la référence `PES-YYYY-XXXXXXXX` |
+| `pesees` | `idx_pesees_reception_recolte_unique` | `{ "receptionId": 1, "recolteId": 1 }` (unique) | Anti-doublon atomique : 1 pesée initiale par lot réceptionné |
+| `pesees` | `idx_pesees_pressoir_horodatage` | `{ "pressoirId": 1, "horodatagePesee": -1 }` | Agrégations Dashboard et historique |
+| `pesees` | `idx_pesees_recolte` | `{ "recolteId": 1 }` | Traçabilité pesée par demande de récolte |
+| `pesees` | `idx_pesees_idempotency_unique` | `{ "idempotencyKey": 1 }` (unique partiel si string) | Rejeu idempotent sur `POST /api/pressoir/receptions/{id}/pesees` |
+| `alertes` | `idx_alertes_parcelle_categorie_ouverte_unique` | `{ "parcelleId": 1, "categorie": 1 }` (unique partiel `statut == "OUVERTE"`) | Garantie atomique d'absence de doublon d'alerte ouverte |
+| `alertes` | `idx_alertes_statut_categorie_horodatage` | `{ "statut": 1, "categorie": 1, "horodatageDetection": -1 }` | Comptage Dashboard et liste filtrée |
+| `alertes` | `idx_alertes_verger_statut` | `{ "vergerId": 1, "statut": 1 }` | Filtrage par verger et propriétaire |
 
 ---
 

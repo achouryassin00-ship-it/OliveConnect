@@ -1,40 +1,53 @@
-# Passation du Jour 7 au Jour 8
+# Passation — Jour 8 vers Jour 9
 
-Yassine Achour transmet à Ben Ayed la branche locale `feat/j07-field-operations`, issue de `origin/main` au commit `785aed6`.
+- **Auteur sortant (Jour 8)** : Ben Ayed (Pressoir, Pesée, Qualité, Indicateurs MongoDB & Alerte de maturité).
+- **Prochain responsable (Jour 9)** : Ben Slima (Tests globaux, audit sécurité/résilience, finalisation / déploiement ou bonus).
+- **Branche** : `feat/j08-pressoir-indicateurs`, créée depuis `origin/feat/j07-field-operations` (`5e1acc8`), **car la PR #7 J07 n'était pas encore fusionnée dans `origin/main` (`785aed6`)**. Cette dépendance est explicitement documentée dans [docs/PR_J08.md](docs/PR_J08.md).
+- **Archives** : [docs/HANDOFF_J07.md](docs/HANDOFF_J07.md), [docs/HANDOFF_J06.md](docs/HANDOFF_J06.md).
 
-## Point de départ
+---
 
-Les six branches J01 à J06 sont intégrées à cette révision. Le JWT et les contrôles de propriété protègent les API. J05 fournit les demandes, les estimations et leur historique. J06 fournit les affectations, créneaux, ressources et la planification. Les états terrain figuraient dans l’enum de tournée. Le contrôleur exposait uniquement la planification et l’annulation. La page Tournées et les alertes autonomes étaient des aperçus. Le dossier maître a été consulté. [Passation J06](docs/HANDOFF_J06.md)
+## 1. Travail livré au Jour 8
 
-## Travail livré
+### A. Rapprochement J05 / J07 / J08 & Cycle de vie
+- Chaque `ReceptionPressoir` relie sa `Tournee` (`TERMINEE` ou `INTERROMPUE` avec au moins 1 collecte déclarée dans `tournees.operations`), les `benneIds` validées et une liste de `LigneReception`.
+- Chaque ligne conserve séparément les **trois valeurs distinctes** : `quantiteEstimeeKg` (J05), `quantiteDeclareeTerrainKg` (J07) et `poidsMesurePressoirKg` (J08).
+- **Transitions `Recolte` (`RecolteService`)** :
+  - `PLANIFIEE`/`EN_COURS` → **`LIVREE`** lors de la confirmation de réception au pressoir (`POST /api/pressoir/receptions`).
+  - `LIVREE` → **`PESEE`** lors de l'enregistrement de la pesée (`POST /api/pressoir/receptions/{id}/pesees`).
+  - **Tournée interrompue avec collecte partielle** : seules les récoltes ayant une quantité déclarée dans `tournees.operations` sont réceptionnées (`LIVREE` puis `PESEE`) ; les récoltes non collectées passent à **`INTERROMPUE`**.
 
-Le chef connecté arrive sur ses tournées. Le détail affiche le créneau en heure de Tunis, les ouvriers, les tracteurs, les bennes, les demandes et leurs vergers. Il peut démarrer, saisir le total en kg de chaque récolte, interrompre ou terminer. La clôture exige une quantité pour chaque récolte. Chaque écriture nécessite la version lue et vérifie le rôle et l’affectation. Le calendrier des ressources applique aussi le filtre d’affectation aux chefs qui disposent uniquement du rôle terrain.
+### B. Parcours Pressoir (`/api/pressoir/**`)
+- **Sécurité** : JWT + `@PreAuthorize("hasAnyRole('RESPONSABLE_PRESSOIR', 'ADMINISTRATEUR')")` sur toutes les écritures et consultations de registre pressoir (`403 ACCESS_DENIED` pour `CHEF_EQUIPE`, `AGRICULTEUR`, etc.).
+- **Capacité atomique** : réservation/ajustement atomique sur `pressoirs.capaciteUtiliseeKg` via `MongoTemplate.findAndModify` avec `$expr` (`capaciteUtiliseeKg + charge <= capaciteTotaleKg`), garantissant qu'aucune course concurrente entre deux réceptions simultanées ne dépasse la capacité.
+- **Anti-doublon & Idempotence** : index uniques `receptions.tourneeId` et `pesees.(receptionId, recolteId)` + gestion `Idempotency-Key` (`200 OK` + `X-Idempotent-Replay: true`).
+- **Validation & Règles d'écart** (paramétrées dans `application.yml` ; documentées comme hypothèses en l'absence du PDF maître) :
+  - Unité `KG` obligatoire, `poidsNetKg > 0`, fini, `≤ 500 000 kg`, `≤ 3` décimales.
+  - Écart terrain : `≤ 5 %` (`CONFORME`), `5 %..10 %` (`ECART_MODERE`), `> 10 %` (`motifEcart` obligatoire → `400`), `> 50 %` (`ECART_CRITIQUE` → exige `confirmationEcart = true`, sinon `409`).
+- **Corrections tracées & Qualité** : aucune suppression physique ; `POST /api/pressoir/pesees/{id}/corriger` préserve `poidsInitialKg` et ajoute une `CorrectionPesee` (`valeurInitialeKg`, `nouvelleValeurKg`, `motif`, auteur, heure UTC) sous `@Version`. `PUT /api/pressoir/pesees/{id}/qualite` trace l'évaluation qualité (`EXTRA_VIERGE`, `VIERGE`, `COURANTE`, `LAMPANTE`).
+- **Bonus implémenté** : `GET /api/pressoir/orientation?tourneeId=...` recommande le meilleur pressoir ouvert (capacité suffisante + distance Haversine depuis les vergers collectés).
 
-MongoDB conserve les événements dans `tournees.operations`. Chaque événement contient l’auteur et l’heure serveur UTC. L’écriture du document versionné publie ensemble l’historique, les kilogrammes et le statut. Un conflit ou une réponse réseau incertaine invite à relire la tournée avant une nouvelle saisie.
+### C. Indicateurs MongoDB (`/api/dashboard/indicateurs`) & Alerte `@Scheduled`
+- Agrégations MongoDB réelles (`$match`, `$unwind`, `$group`, `$dateToString` en `Africa/Tunis`) sur `recoltes`, `tournees`, `receptions`, `pesees`, `pressoirs` et `alertes`.
+- Gère explicitement les périodes vides (`0.0` sans erreur/NaN), les tournées `INTERROMPUE` partielles et les corrections de pesée (via `poidsNetKg` courant).
+- **Alerte automatique de maturité (`MaturiteAlertService`)** : `@Scheduled` (cron 15 min, fuseau `Africa/Tunis`, désactivé dans le profil `test`) comparant `parcelles.indiceMaturite >= varietes.seuilMaturite`.
+  - **Absence de doublon garantie** : verrou distribué MongoDB (`scheduler_locks`) + index unique partiel `idx_alertes_parcelle_categorie_ouverte_unique` (`statut == "OUVERTE"`) + cooldown de 24 h après traitement (`TRAITEE`).
 
-## Fichiers concernés
+### D. Interface React connectée
+- `PressoirPage` (`/pressoir`), `AlertsPage` (`/alertes`) et `Dashboard` (`/dashboard`) connectés en mode `VITE_API_ENABLED=true`, tout en conservant intact le mode démo hors API (`VITE_API_ENABLED=false`).
 
-- Backend métier et API · `TerrainController.java`, `TerrainService.java`, `OperationTerrain.java`, `Tournee.java`.
-- Périmètre de consultation · `SecurityService.java`, `RessourceService.java`, `TourneeService.java`.
-- Frontend · `App.tsx`, `components/Layout.tsx`, `components/LoginForm.tsx`, `auth/AuthProvider.tsx`, `auth/context.ts`, `pages/Auth.tsx`, `api/terrain.ts`, `features/terrain/FieldPage.tsx` et `field.css`.
-- Tests · `TerrainIntegrationTest.java`, `RessourceServiceTest.java`, `e2e/terrain.spec.ts`, `e2e/terrain.live.ts`, `playwright.live.config.ts`.
-- Documentation · README, passation courante, archive J06, contrat API et description de PR J07.
+---
 
-## API
+## 2. Vérifications exécutées après les dernières modifications
 
-La connexion réutilise `POST /api/auth/login` et `GET /api/auth/me`. Sous `/api/tournees`, J07 ajoute `GET /terrain`, `GET /{id}/terrain`, `POST /{id}/terrain/transitions` et `PUT /{id}/terrain/recoltes/{recolteId}/quantite`. Le détail des champs et des erreurs figure dans le [contrat API](docs/API_CONTRACT.md).
+- **Maven (`cd backend && ./mvnw -B -ntp package`)** : **118/118 tests JUnit réussis** (0 échec, 0 erreur, 0 ignoré), incluant `PressoirControllerTest`, `DashboardAndAlerteControllerTest`, `PressoirIntegrationTest` (parcours complet, tournée interrompue partielle, écarts, anti-doublon, concurrence sur capacité) et `DashboardAndMaturiteIntegrationTest` (totaux calculés à la main, `Africa/Tunis`, période vide, concurrence scheduler).
+- **Frontend (`cd frontend`)** : `npm run typecheck`, `npm run lint`, `npm run build` et `npm test` (**30/30 Vitest**) réussis ; `npm run test:e2e` (**16/16 Playwright locaux**) réussis.
+- **Parcours réel live (`python3 scripts/verify-live.py`)** : **3/3 scénarios Playwright réels** réussis sur base MongoDB isolée (`oliveconnect_j05_qa_*`) avec le JAR packagé (`live.ts`, `terrain.live.ts`, `pressoir.live.ts`).
 
-## Vérification et démarrage
+---
 
-Avec MongoDB local démarré et JAVA_HOME pointant vers un JDK 21+, lancer `./mvnw.cmd spring-boot:run` dans `backend`. Utiliser le profil dev avec le seed activé. À la racine, configurer `VITE_API_ENABLED=true`, `VITE_API_BASE_URL=/api` et `API_PROXY_TARGET=http://127.0.0.1:8080`. Depuis `frontend`, exécuter `npm ci` puis `npm run dev`. Ouvrir `/connexion` avec `chef@oliveconnect.tn` et le mot de passe du seed. Sur une base dev neuve, T-001 est planifiée. La démonstration hors mode API demeure accessible.
+## 3. Compte de test & Points d'attention pour J09
 
-- Maven package, JDK 25 et MongoDB local · 102 tests JUnit réussis, zéro ignoré. Les tests J07 relisent le document après interruption et vérifient les conflits, l’affectation et le refus de démarrage après annulation.
-- Frontend · TypeScript, lint, build en mode démo et connecté, 30 tests Vitest réussis.
-- Parcours réel · `python scripts/verify-live.py` depuis `frontend`, après packaging Maven. Les deux scénarios Playwright ont réussi. Le chef à 360 px a saisi 825,5 kg et clôturé T-001. La relecture indépendante via l’API retrouve exactement trois événements. Les requêtes vérifient aussi 400, 401, 403, 404 et 409.
-- Suite navigateur locale · 16 tests réussis avec `npm run test:e2e`, dont le chargement terrain, la panne réseau, le bouton Réessayer et la liste vide.
-
-## Limites et suite pour Ben Ayed
-
-Une saisie représente le total terrain définitif d’une collecte dans la tournée. Les corrections, la synchronisation hors ligne et la reprise après interruption restent à définir. Les étapes suivent l’ordre des demandes affectées. Le document de demande J05 conserve son état administratif pendant l’exécution terrain. Le suivi opérationnel est porté par la tournée et les quantités saisies pour ses récoltes.
-
-Pour préparer la réception J08, rapprocher la tournée, la demande et les kilogrammes déclarés avec la future pesée. Conserver séparément l’estimation J05, la déclaration terrain J07 et la mesure au pressoir. Définir le passage de la demande à LIVREE au moment où la livraison est confirmée. [Description de PR](docs/PR_J07.md)
+- **Nouveau compte seedé (`DataSeeder`)** : `pressoir@oliveconnect.tn` (`RESPONSABLE_PRESSOIR`, mot de passe `SEED_DEFAULT_PASSWORD` = `Password123!` par défaut).
+- **Correctif concurrence J05 inclus** : correction d'une course dans `RecolteService.createRecolte` lorsque plusieurs requêtes simultanées arrivent avec la même `Idempotency-Key`.
+- **Dépendance PR #7** : la branche `feat/j08-pressoir-indicateurs` inclut le commit J07 `5e1acc8`. Fusionner PR #7 avant d'ouvrir/fusionner PR #8 vers `main` (ou rebaser `feat/j08-pressoir-indicateurs` sur `main` après fusion de #7).

@@ -1,7 +1,11 @@
 package com.oliveconnect.config;
 
+import com.oliveconnect.entity.Alerte;
 import com.oliveconnect.entity.Parcelle;
+import com.oliveconnect.entity.Pesee;
+import com.oliveconnect.entity.Pressoir;
 import com.oliveconnect.entity.Recolte;
+import com.oliveconnect.entity.ReceptionPressoir;
 import com.oliveconnect.entity.Ressource;
 import com.oliveconnect.entity.Tournee;
 import com.oliveconnect.entity.User;
@@ -43,6 +47,10 @@ public class MongoIndexConfig {
         createRecoltesIndexes();
         createRessourcesIndexes();
         createTourneesIndexes();
+        createPressoirsIndexes();
+        createReceptionsIndexes();
+        createPeseesIndexes();
+        createAlertesIndexes();
 
         log.info("Tous les index MongoDB ont été initialisés avec succès.");
     }
@@ -206,5 +214,108 @@ public class MongoIndexConfig {
                 .named("idx_tournees_recolte");
         mongoTemplate.indexOps(Tournee.class).ensureIndex(recolteIndex);
         log.info("Index créé ou vérifié : tournees [idx_tournees_recolte]");
+    }
+
+    public void createPressoirsIndexes() {
+        Index codeIndex = new Index().on("code", Sort.Direction.ASC).unique().named("idx_pressoirs_code_unique");
+        mongoTemplate.indexOps(Pressoir.class).ensureIndex(codeIndex);
+        log.info("Index créé ou vérifié : pressoirs [idx_pressoirs_code_unique]");
+
+        Index actifStatutIndex = new Index()
+                .on("actif", Sort.Direction.ASC)
+                .on("statut", Sort.Direction.ASC)
+                .named("idx_pressoirs_actif_statut");
+        mongoTemplate.indexOps(Pressoir.class).ensureIndex(actifStatutIndex);
+        log.info("Index créé ou vérifié : pressoirs [idx_pressoirs_actif_statut]");
+
+        GeospatialIndex geoIndex = new GeospatialIndex("localisation")
+                .typed(GeoSpatialIndexType.GEO_2DSPHERE)
+                .named("idx_pressoirs_localisation_2dsphere");
+        mongoTemplate.indexOps(Pressoir.class).ensureIndex(geoIndex);
+        log.info("Index créé ou vérifié : pressoirs [idx_pressoirs_localisation_2dsphere]");
+    }
+
+    public void createReceptionsIndexes() {
+        Index refIndex = new Index().on("reference", Sort.Direction.ASC).unique().named("idx_receptions_reference_unique");
+        mongoTemplate.indexOps(ReceptionPressoir.class).ensureIndex(refIndex);
+        log.info("Index créé ou vérifié : receptions [idx_receptions_reference_unique]");
+
+        Index tourneeUniqueIndex = new Index().on("tourneeId", Sort.Direction.ASC).unique().named("idx_receptions_tournee_unique");
+        mongoTemplate.indexOps(ReceptionPressoir.class).ensureIndex(tourneeUniqueIndex);
+        log.info("Index créé ou vérifié : receptions [idx_receptions_tournee_unique]");
+
+        Index pressoirHorodatageIndex = new Index()
+                .on("pressoirId", Sort.Direction.ASC)
+                .on("horodatageReception", Sort.Direction.DESC)
+                .named("idx_receptions_pressoir_horodatage");
+        mongoTemplate.indexOps(ReceptionPressoir.class).ensureIndex(pressoirHorodatageIndex);
+        log.info("Index créé ou vérifié : receptions [idx_receptions_pressoir_horodatage]");
+
+        Index idempotencyIndex = new Index()
+                .on("idempotencyKey", Sort.Direction.ASC)
+                .unique()
+                .partial(PartialIndexFilter.of(new Document("idempotencyKey", new Document("$type", "string"))))
+                .named("idx_receptions_idempotency_unique");
+        mongoTemplate.indexOps(ReceptionPressoir.class).ensureIndex(idempotencyIndex);
+        log.info("Index créé ou vérifié : receptions [idx_receptions_idempotency_unique]");
+    }
+
+    public void createPeseesIndexes() {
+        Index refIndex = new Index().on("reference", Sort.Direction.ASC).unique().named("idx_pesees_reference_unique");
+        mongoTemplate.indexOps(Pesee.class).ensureIndex(refIndex);
+        log.info("Index créé ou vérifié : pesees [idx_pesees_reference_unique]");
+
+        Index receptionRecolteUniqueIndex = new Index()
+                .on("receptionId", Sort.Direction.ASC)
+                .on("recolteId", Sort.Direction.ASC)
+                .unique()
+                .named("idx_pesees_reception_recolte_unique");
+        mongoTemplate.indexOps(Pesee.class).ensureIndex(receptionRecolteUniqueIndex);
+        log.info("Index créé ou vérifié : pesees [idx_pesees_reception_recolte_unique]");
+
+        Index pressoirHorodatageIndex = new Index()
+                .on("pressoirId", Sort.Direction.ASC)
+                .on("horodatagePesee", Sort.Direction.DESC)
+                .named("idx_pesees_pressoir_horodatage");
+        mongoTemplate.indexOps(Pesee.class).ensureIndex(pressoirHorodatageIndex);
+        log.info("Index créé ou vérifié : pesees [idx_pesees_pressoir_horodatage]");
+
+        Index recolteIndex = new Index().on("recolteId", Sort.Direction.ASC).named("idx_pesees_recolte");
+        mongoTemplate.indexOps(Pesee.class).ensureIndex(recolteIndex);
+        log.info("Index créé ou vérifié : pesees [idx_pesees_recolte]");
+
+        Index idempotencyIndex = new Index()
+                .on("idempotencyKey", Sort.Direction.ASC)
+                .unique()
+                .partial(PartialIndexFilter.of(new Document("idempotencyKey", new Document("$type", "string"))))
+                .named("idx_pesees_idempotency_unique");
+        mongoTemplate.indexOps(Pesee.class).ensureIndex(idempotencyIndex);
+        log.info("Index créé ou vérifié : pesees [idx_pesees_idempotency_unique]");
+    }
+
+    public void createAlertesIndexes() {
+        Index openUniqueIndex = new Index()
+                .on("parcelleId", Sort.Direction.ASC)
+                .on("categorie", Sort.Direction.ASC)
+                .unique()
+                .partial(PartialIndexFilter.of(Criteria.where("statut").is("OUVERTE")))
+                .named("idx_alertes_parcelle_categorie_ouverte_unique");
+        mongoTemplate.indexOps(Alerte.class).ensureIndex(openUniqueIndex);
+        log.info("Index créé ou vérifié : alertes [idx_alertes_parcelle_categorie_ouverte_unique]");
+
+        Index statutCategorieDateIndex = new Index()
+                .on("statut", Sort.Direction.ASC)
+                .on("categorie", Sort.Direction.ASC)
+                .on("horodatageDetection", Sort.Direction.DESC)
+                .named("idx_alertes_statut_categorie_horodatage");
+        mongoTemplate.indexOps(Alerte.class).ensureIndex(statutCategorieDateIndex);
+        log.info("Index créé ou vérifié : alertes [idx_alertes_statut_categorie_horodatage]");
+
+        Index vergerStatutIndex = new Index()
+                .on("vergerId", Sort.Direction.ASC)
+                .on("statut", Sort.Direction.ASC)
+                .named("idx_alertes_verger_statut");
+        mongoTemplate.indexOps(Alerte.class).ensureIndex(vergerStatutIndex);
+        log.info("Index créé ou vérifié : alertes [idx_alertes_verger_statut]");
     }
 }

@@ -45,7 +45,7 @@ export function Layout() {
         .join("")
         .toUpperCase()
     : "YA";
-  const connectedScreen = apiEnabled && pathname.startsWith("/collectes");
+  const connectedScreen = apiEnabled && /^\/(collectes|tournees|pressoir|alertes|dashboard)(\/|$)/.test(pathname);
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main">
@@ -166,7 +166,7 @@ export function Layout() {
           </strong>
           <span>
             {connectedScreen
-              ? "Auth, vergers et demandes de collecte : API"
+              ? "Données issues de l’API OliveConnect"
               : "Données fictives sur cet écran · Aucun indicateur réel"}
           </span>
         </div>
@@ -176,7 +176,13 @@ export function Layout() {
         </main>
         <footer>
           OliveConnect <span>Du verger au pressoir, ensemble.</span>
-          <span>Parcours agriculteur · Jour 5</span>
+          <span>
+            {connectedScreen && pathname.startsWith("/pressoir")
+              ? "Parcours pressoir · Jour 8"
+              : connectedScreen && pathname.startsWith("/tournees")
+                ? "Parcours terrain · Jour 7"
+                : "Parcours coopérative · Jour 8"}
+          </span>
         </footer>
       </div>
     </div>

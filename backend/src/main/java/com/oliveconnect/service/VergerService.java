@@ -224,6 +224,11 @@ public class VergerService {
                 request.getSurfaceHa(),
                 true
         );
+        if (request.getIndiceMaturite() != null) {
+            validateIndiceMaturite(request.getIndiceMaturite());
+            parcelle.setIndiceMaturite(request.getIndiceMaturite());
+            parcelle.setDateReleveMaturite(java.time.Instant.now());
+        }
 
         Parcelle saved = parcelleRepository.save(parcelle);
         return ParcelleResponseDTO.fromEntity(saved);
@@ -265,6 +270,11 @@ public class VergerService {
         parcelle.setNom(request.getNom().trim());
         parcelle.setVarieteId(variete.getId());
         parcelle.setSurfaceHa(request.getSurfaceHa());
+        if (request.getIndiceMaturite() != null) {
+            validateIndiceMaturite(request.getIndiceMaturite());
+            parcelle.setIndiceMaturite(request.getIndiceMaturite());
+            parcelle.setDateReleveMaturite(java.time.Instant.now());
+        }
 
         Parcelle updated = parcelleRepository.save(parcelle);
         return ParcelleResponseDTO.fromEntity(updated);
@@ -310,6 +320,15 @@ public class VergerService {
                 "ROLE_ADMINISTRATEUR".equals(a.getAuthority()) ||
                 "ROLE_RESPONSABLE_COLLECTE".equals(a.getAuthority())
         );
+    }
+
+    private void validateIndiceMaturite(Double indiceMaturite) {
+        if (!Double.isFinite(indiceMaturite) || indiceMaturite < 0.0 || indiceMaturite > 1.0) {
+            throw new ValidationException(
+                    "L'indice de maturité doit être compris entre 0.0 et 1.0.",
+                    Map.of("indiceMaturite", "Indiquez une valeur comprise entre 0.0 et 1.0.")
+            );
+        }
     }
 
     private double computeTotalParcellesSurface(String vergerId) {

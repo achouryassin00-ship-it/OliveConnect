@@ -1,0 +1,24 @@
+.field-page {
+  display: grid;
+  gap: 1rem;
+  max-width: 56rem;
+  overflow-wrap: anywhere;
+}
+.field-page .panel {
+  padding: 1rem 1.25rem;
+}
+.field-page button,
+.field-page .button,
+.field-page input {
+  min-height: 46px;
+}
+.field-page > .button,
+.field-page > .badge {
+  justify-self: start;
+}
+.field-page .stack-form {
+  max-width: 24rem;
+}
+.field-page li + li {
+  margin-top: 0.65rem;
+}

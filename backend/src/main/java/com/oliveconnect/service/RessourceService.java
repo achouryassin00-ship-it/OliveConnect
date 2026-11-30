@@ -14,6 +14,7 @@ import com.oliveconnect.exception.ResourceNotFoundException;
 import com.oliveconnect.exception.ValidationException;
 import com.oliveconnect.repository.RessourceRepository;
 import com.oliveconnect.repository.TourneeRepository;
+import com.oliveconnect.security.SecurityService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -33,9 +34,11 @@ public class RessourceService {
 
     private final RessourceRepository ressourceRepository;
     private final TourneeRepository tourneeRepository;
+    private final SecurityService security;
 
     public RessourceService(RessourceRepository ressourceRepository,
-                            TourneeRepository tourneeRepository) {
+                            TourneeRepository tourneeRepository, SecurityService security) {
+        this.security = security;
         this.ressourceRepository = ressourceRepository;
         this.tourneeRepository = tourneeRepository;
     }
@@ -155,6 +158,7 @@ public class RessourceService {
         );
 
         List<CalendrierRessourceDTO.CreneauTourneeDTO> creneaux = tournees.stream()
+                .filter(t -> !SecurityService.isChefEquipeOnly() || security.isOwner(t.getChefEquipeId()))
                 .filter(t -> debut == null || !t.getFin().isBefore(debut))
                 .filter(t -> fin == null || !t.getDebut().isAfter(fin))
                 .sorted(Comparator.comparing(Tournee::getDebut))

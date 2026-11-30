@@ -425,3 +425,106 @@ Passe une tournée `BROUILLON` &rarr; `PLANIFIEE`.
 #### `POST /api/tournees/{id}/annuler`
 Annule une tournée (`BROUILLON` ou `PLANIFIEE` &rarr; `ANNULEE`). Refusée (`409`) dès `EN_COURS` ou `TERMINEE`.
 
+### 3.8. Exécution terrain (Jour 7)
+
+Les quatre routes exigent le JWT d’un `CHEF_EQUIPE`. Le service vérifie l’affectation via l’identifiant du compte, y compris pour un chef multirôle. Les créneaux renvoyés par le calendrier de ressource J06 sont également filtrés pour un chef sans rôle de supervision.
+
+| Méthode et chemin | Entrée | Réponse 200 |
+| --- | --- | --- |
+| `GET /api/tournees/terrain` | `page` à partir de 0 | PageResponse de détails des tournées actives affectées, 10 par page dans l’ordre de début |
+| `GET /api/tournees/{id}/terrain` | Identifiant de tournée | Détail terrain |
+| `POST /api/tournees/{id}/terrain/transitions` | `{"version":0,"statut":"EN_COURS"}` | Détail avec statut et événement persistés |
+| `PUT /api/tournees/{id}/terrain/recoltes/{recolteId}/quantite` | `{"version":1,"quantiteKg":825.5}` | Détail après saisie du total terrain |
+
+Le détail comprend `id, code, debut, fin, statut, version, chef, equipe, tracteurs, bennes, etapes, operations`. Les ressources comportent leur code et leur libellé. Chaque étape fournit `id, reference, verger, estimationKg`. La liste conserve l’ordre des récoltes affectées. Les événements comportent `statut, recolteId, quantiteKg, acteur, horodatage`. Pour une transition, la quantité et l’identifiant de récolte valent null. Pour une saisie, les deux champs sont renseignés. Les dates représentent des instants UTC, affichés en Africa/Tunis.
+
+Transitions terrain autorisées · PLANIFIEE → EN_COURS, puis EN_COURS → INTERROMPUE ou TERMINEE. La clôture nécessite un total pour chaque récolte. La quantité doit être finie, strictement positive et appartenir à une récolte affectée à la tournée en cours. Le total déclaré doit tenir dans les bennes affectées.
+
+Les écritures portent la version lue. Le document `tournees` utilise le verrouillage optimiste de Spring Data. Une répétition de saisie pour la même récolte renvoie 409, même avec la version actualisée. Une tournée antérieure au J07 commence avec un journal terrain vide.
+
+| HTTP | Signification |
+| --- | --- |
+| 400 | Corps ou version invalide, quantité invalide ou capacité dépassée |
+| 401 | Authentification requise ou expirée |
+| 403 | Rôle ou affectation insuffisante |
+| 404 | Tournée absente ou inactive, ou collecte hors tournée |
+| 409 | Version périmée, transition interdite, saisie déjà enregistrée ou clôture incomplète |
+
+Après un 409 ou une rupture réseau, relire le détail avant toute nouvelle tentative. La pesée et la réception relèvent du Jour 8.
+
+---
+
+### 3.9. Pressoir, Réception, Pesée & Qualité (Jour 8 — Ben Ayed)
+
+Toutes les routes `/api/pressoir/**` exigent un JWT valide. Les opérations d'écriture (`POST`, `PUT`) et de consultation du registre pressoir sont réservées aux rôles `RESPONSABLE_PRESSOIR` et `ADMINISTRATEUR` (`403 ACCESS_DENIED` pour tout autre rôle). `GET /api/pressoir/pressoirs` et `GET /api/pressoir/orientation` sont également consultables par `RESPONSABLE_COLLECTE` et `RESPONSABLE_LOGISTIQUE`.
+
+#### Règles métier & Rapprochement J05 / J07 / J08
+- **Tournées éligibles** : `TERMINEE` ou `INTERROMPUE` comportant au moins une opération terrain avec quantité déclarée (`recolteId != null` et `quantiteKg > 0`) dans `tournees.operations`.
+- **Trois valeurs distinctes conservées** par ligne de réception (`LigneReception`) et sur `Pesee` :
+  1. `quantiteEstimeeKg` : estimation initiale de la demande J05.
+  2. `quantiteDeclareeTerrainKg` : total saisi sur le terrain par le chef d'équipe J07.
+  3. `poidsMesurePressoirKg` / `poidsNetKg` : poids net officiel mesuré au pressoir J08.
+- **Cycle de vie `Recolte` (J05 -> J07 -> J08)** :
+  - Tant que la tournée s'exécute sur le terrain, la demande J05 conserve son état administratif (`PLANIFIEE`).
+  - **Passage à `LIVREE`** : au moment de la confirmation de réception (`POST /api/pressoir/receptions`), chaque récolte collectée passe à `LIVREE` avec une entrée d'audit dans `recoltes.historique`. En cas de tournée `INTERROMPUE` avec collecte partielle, seules les récoltes déclarées sur le terrain passent à `LIVREE` ; les récoltes non collectées passent à `INTERROMPUE`.
+  - **Passage à `PESEE`** : au moment de l'enregistrement de la pesée (`POST /api/pressoir/receptions/{id}/pesees`), la récolte passe de `LIVREE` à `PESEE`. Une correction ultérieure trace un nouvel événement `PESEE -> PESEE` avec le motif.
+- **Contrôle atomique de capacité** : à la réception, la somme `quantiteDeclareeTotaleKg` est réservée atomiquement sur le pressoir via `findAndModify` conditionnel (`capaciteUtiliseeKg + charge <= capaciteTotaleKg`), empêchant tout dépassement en cas de réceptions simultanées (`409 RESOURCE_CONFLICT`). Lors de la pesée et des corrections, le delta `(nouveauPoids - ancienPoids)` ajuste atomiquement `capaciteUtiliseeKg`.
+- **Protection anti-doublon & idempotence** :
+  - Index unique `receptions.tourneeId` et `pesees.(receptionId, recolteId)` : une double soumission sans rejeu retourne `409 RESOURCE_CONFLICT`.
+  - En-tête optionnel `Idempotency-Key` sur `POST /api/pressoir/receptions` et `POST /api/pressoir/receptions/{id}/pesees` (`200 OK` + `X-Idempotent-Replay: true` si charge utile identique, `409` sinon).
+- **Validation poids net, unité & précision** : `unite` obligatoire égale à `KG` (`400` sinon) ; `poidsNetKg` fini, `> 0`, `≤ 500 000 kg`, `≤ 3` décimales ; si `poidsBrutKg` et `tareKg` sont fournis, contrôle `poidsBrutKg - tareKg == poidsNetKg` (`±0.001 kg`).
+- **Règles d'écart de poids (paramétrées dans `application.yml`, documentées en l'absence du PDF maître)** :
+  - `|écart terrain| ≤ 5 %` : `CONFORME` (`ecartSignificatif = false`).
+  - `5 % < |écart terrain| ≤ 10 %` : `ECART_MODERE` (`ecartSignificatif = true`), accepté avec signalement.
+  - `10 % < |écart terrain| ≤ 50 %` : `ECART_MODERE`, `motifEcart` obligatoire (`400 VALIDATION_ERROR` si absent).
+  - `|écart terrain| > 50 %` : `ECART_CRITIQUE`, exige `motifEcart` et `confirmationEcart = true` (`409 RESOURCE_CONFLICT` sinon).
+- **Correction autorisée** : aucune suppression physique de pesée ; `POST /api/pressoir/pesees/{id}/corriger` exige `version` (`409` si obsolète) et `motif` (≥ 3 car.), conserve `poidsInitialKg` immuable et ajoute une trace `CorrectionPesee` (`valeurInitialeKg`, `nouvelleValeurKg`, `unite`, `motif`, `acteurId`, `acteurNom`, `acteurRole`, `horodatage`).
+
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/api/pressoir/pressoirs` | Liste des pressoirs actifs et capacités disponibles |
+| `GET` | `/api/pressoir/tournees-eligibles` | Tournées `TERMINEE` / `INTERROMPUE` non encore réceptionnées |
+| `GET` | `/api/pressoir/orientation?tourneeId=` | Bonus : recommandation du meilleur pressoir (capacité + distance Haversine) |
+| `POST` | `/api/pressoir/receptions` | Confirmation de réception (`201 Created`, ou `200` replay) |
+| `GET` | `/api/pressoir/receptions` | Liste paginée filtrable (`pressoirId`, `tourneeId`, `statut`, `dateDebut`, `dateFin`) |
+| `GET` | `/api/pressoir/receptions/{id}` | Détail d'une réception |
+| `POST` | `/api/pressoir/receptions/{receptionId}/pesees` | Pesée d'un lot réceptionné (`201 Created`, ou `200` replay) |
+| `GET` | `/api/pressoir/pesees` | Liste paginée des pesées |
+| `GET` | `/api/pressoir/pesees/{id}` | Détail d'une pesée avec corrections et qualité |
+| `POST` | `/api/pressoir/pesees/{id}/corriger` | Correction autorisée et tracée (`version` + `motif`) |
+| `PUT` | `/api/pressoir/pesees/{id}/qualite` | Saisie / mise à jour tracée de la qualité (`EXTRA_VIERGE`, `VIERGE`, `COURANTE`, `LAMPANTE`) |
+| `GET` | `/api/pressoir/historique` | Journal chronologique unifié (réceptions, pesées, corrections, qualité) |
+
+---
+
+### 3.10. Tableau de bord & Indicateurs MongoDB (Jour 8 — Ben Ayed)
+
+#### `GET /api/dashboard/indicateurs?dateDebut=YYYY-MM-DD&dateFin=YYYY-MM-DD`
+- **Accès** : Utilisateur authentifié (`401` sinon).
+- **Période** : Interprétée en fuseau **`Africa/Tunis`** (`[dateDebut 00:00:00, dateFin+1 00:00:00)` convertis en UTC). Par défaut : les 7 derniers jours calendaires à Tunis (`today - 6j .. today`).
+- **Indicateurs calculés par agrégations MongoDB** :
+  - `collectesActives` (`demandes`) : instantané des récoltes aux statuts `DEMANDEE`, `VALIDEE`, `PLANIFIEE`, `EN_COURS`.
+  - `tonnageDeclareTerrainKg` (`kg`) : agrégation `$unwind` sur `tournees.operations` (tournées actives `EN_COURS`, `TERMINEE`, `INTERROMPUE`, incluant les collectes partielles) dont l'horodatage est dans la période.
+  - `tonnagePeseNetKg` & `tonnagePeseInitialKg` (`kg`) : agrégation sur `pesees` dans la période. `tonnagePeseNetKg` somme `poidsNetKg` (reflétant les corrections de pesée).
+  - `volumesJournaliers` (`kg` / jour `Africa/Tunis`) : `$dateToString` avec `timezone: "Africa/Tunis"`, jours vides complétés à `0.0`.
+  - `tauxRealisationPct` (`%`) : `(LIVREE + PESEE + ARCHIVEE) / (VALIDEE + PLANIFIEE + EN_COURS + INTERROMPUE + LIVREE + PESEE + ARCHIVEE)`, `0.0` si dénominateur nul.
+  - `tourneesParStatut` : décompte par statut de tournée (`PLANIFIEE`, `EN_COURS`, `TERMINEE`, `INTERROMPUE`, `ANNULEE`) sur la période.
+  - `occupationPressoirs` (`kg` et `%`) : agrégation sur `pressoirs` actifs.
+  - `alertesMaturiteOuvertes` (`alertes`) : agrégation sur `alertes` (`categorie = MATURITE`, `statut = OUVERTE`).
+
+---
+
+### 3.11. Alertes automatiques de maturité (Jour 8 — Ben Ayed)
+
+- **Traitement planifié (`@Scheduled`)** : s'exécute périodiquement (`oliveconnect.alerte.maturite.cron`, défaut toutes les 15 min, fuseau `Africa/Tunis`).
+- **Règle de seuil & sévérité** : pour chaque parcelle active (`indiceMaturite != null`) rattachée à un verger actif et une variété active, une alerte `MATURITE` est émise lorsque `parcelle.indiceMaturite >= variete.seuilMaturite` (sévérité `URGENTE` si `indice >= seuil + 0.15` ou `>= 0.90`, sinon `ELEVEE`).
+- **Règle de réémission & absence de doublon (hypothèse explicitée)** :
+  1. Tant qu'une alerte `MATURITE` est `OUVERTE` pour la parcelle, aucune nouvelle alerte n'est créée (`idx_alertes_parcelle_categorie_ouverte_unique`, index unique partiel `{ parcelleId: 1, categorie: 1 }` pour `statut == "OUVERTE"`).
+  2. Après traitement (`TRAITEE`), aucune réémission avant expiration du délai de carence configurable (`oliveconnect.alerte.maturite.cooldown-heures: 24`).
+  3. Un verrou distribué en base (`scheduler_locks`, `_id = "maturite-alert-job"`, TTL 120 s) protège contre les exécutions concurrentes et les redémarrages.
+- **Endpoints** :
+  - `GET /api/alertes?page=0&size=20&statut=&categorie=&severite=&vergerId=` : liste paginée (filtrée sur `proprietaireId` pour `AGRICULTEUR`, globale pour les rôles staff).
+  - `POST /api/alertes/{id}/traiter` : clôture une alerte `OUVERTE` -> `TRAITEE` (`version` + `motif` optionnel).
+  - `POST /api/alertes/verifier-maturite` (`ADMINISTRATEUR`, `RESPONSABLE_COLLECTE`) : déclenchement manuel idempotent du contrôle de maturité.
+
+

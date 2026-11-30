@@ -31,6 +31,11 @@ public class Tournee {
     private List<String> recolteIds = new ArrayList<>();
 
     private String chefEquipeId;
+    private List<OperationTerrain> operations = new ArrayList<>();
+
+    public List<OperationTerrain> getOperations() {
+        return operations;
+    }
 
     private List<String> ouvrierIds = new ArrayList<>();
 

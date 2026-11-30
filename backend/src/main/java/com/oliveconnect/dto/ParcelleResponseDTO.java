@@ -11,6 +11,8 @@ public class ParcelleResponseDTO {
     private String nom;
     private String varieteId;
     private Double surfaceHa;
+    private Double indiceMaturite;
+    private Instant dateReleveMaturite;
     private boolean actif;
     private Long version;
     private Instant createdAt;
@@ -27,6 +29,8 @@ public class ParcelleResponseDTO {
         dto.setNom(p.getNom());
         dto.setVarieteId(p.getVarieteId());
         dto.setSurfaceHa(p.getSurfaceHa());
+        dto.setIndiceMaturite(p.getIndiceMaturite());
+        dto.setDateReleveMaturite(p.getDateReleveMaturite());
         dto.setActif(p.isActif());
         dto.setVersion(p.getVersion());
         dto.setCreatedAt(p.getCreatedAt());
@@ -72,6 +76,22 @@ public class ParcelleResponseDTO {
 
     public void setSurfaceHa(Double surfaceHa) {
         this.surfaceHa = surfaceHa;
+    }
+
+    public Double getIndiceMaturite() {
+        return indiceMaturite;
+    }
+
+    public void setIndiceMaturite(Double indiceMaturite) {
+        this.indiceMaturite = indiceMaturite;
+    }
+
+    public Instant getDateReleveMaturite() {
+        return dateReleveMaturite;
+    }
+
+    public void setDateReleveMaturite(Instant dateReleveMaturite) {
+        this.dateReleveMaturite = dateReleveMaturite;
     }
 
     public boolean isActif() {

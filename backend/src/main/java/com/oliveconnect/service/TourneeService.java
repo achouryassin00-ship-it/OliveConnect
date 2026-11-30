@@ -86,7 +86,7 @@ public class TourneeService {
         Pageable pageable = PageRequest.of(boundedPage, boundedSize, Sort.by("debut").ascending());
 
         Page<Tournee> result;
-        boolean chefEquipeOnly = isChefEquipeOnly();
+        boolean chefEquipeOnly = SecurityService.isChefEquipeOnly();
         String currentUserId = securityService.getCurrentUserId();
 
         if (debut != null && fin != null) {
@@ -111,7 +111,7 @@ public class TourneeService {
 
     public TourneeResponseDTO getTourneeById(String id) {
         Tournee tournee = findActiveOrThrow(id);
-        if (isChefEquipeOnly()) {
+        if (SecurityService.isChefEquipeOnly()) {
             String currentUserId = securityService.getCurrentUserId();
             if (currentUserId == null || !currentUserId.equals(tournee.getChefEquipeId())) {
                 throw new AccessDeniedException("Vous ne pouvez consulter que vos propres tournées.");
@@ -501,16 +501,5 @@ public class TourneeService {
         return id.trim();
     }
 
-    private boolean isChefEquipeOnly() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()) return false;
-        boolean hasStaff = auth.getAuthorities().stream().anyMatch(a ->
-                "ROLE_ADMINISTRATEUR".equals(a.getAuthority())
-                        || "ROLE_RESPONSABLE_COLLECTE".equals(a.getAuthority())
-                        || "ROLE_RESPONSABLE_LOGISTIQUE".equals(a.getAuthority())
-        );
-        boolean hasChef = auth.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_CHEF_EQUIPE".equals(a.getAuthority()));
-        return hasChef && !hasStaff;
-    }
+
 }

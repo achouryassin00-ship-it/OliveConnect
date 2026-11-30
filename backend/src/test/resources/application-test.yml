@@ -21,6 +21,17 @@ oliveconnect:
   tournee:
     max-duree-heures: 12
     marge-transfert-minutes: 0
+  pressoir:
+    max-poids-kg: 500000.0
+    seuil-ecart-alerte-pct: 5.0
+    seuil-ecart-justification-pct: 10.0
+    seuil-ecart-critique-pct: 50.0
+  alerte:
+    maturite:
+      enabled: false
+      cron: "0 */15 * * * *"
+      cooldown-heures: 24
+      lock-ttl-secondes: 120
 
 jwt:
   secret: test-jwt-secret-key-sfax-2026-super-safe-minimum-256-bits

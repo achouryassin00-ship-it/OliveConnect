@@ -124,6 +124,12 @@ public class RecolteService {
 
         if (recolteRepository.existsByVergerIdAndDateSouhaiteeAndStatutIn(
                 verger.getId(), request.getDateSouhaitee(), ACTIVE_STATUSES)) {
+            if (idempotencyKey != null) {
+                Optional<Recolte> existing = recolteRepository.findByProprietaireIdAndIdempotencyKey(currentUserId, idempotencyKey);
+                if (existing.isPresent()) {
+                    return handleIdempotentHit(existing.get(), requestHash, verger);
+                }
+            }
             throw new BusinessConflictException("Une demande de collecte active existe déjà pour ce verger à cette date.");
         }
 
@@ -297,20 +303,102 @@ public class RecolteService {
             );
         }
 
+        return transitionInterne(recolte, StatutRecolte.PLANIFIEE, "Planifiée dans la tournée " + tourneeCode);
+    }
+
+    /**
+     * Transition J08 lors de la confirmation de réception au pressoir :
+     * la demande quitte son état de planification/collecte pour passer à LIVREE.
+     */
+    public RecolteResponseDTO marquerLivreeDepuisReception(
+            String recolteId, String receptionReference, String pressoirCode, String tourneeCode) {
+        requireCurrentUserId();
+        if (!isPressoirStaff()) {
+            throw new AccessDeniedException("Seul le responsable pressoir ou un administrateur peut confirmer la livraison.");
+        }
+        Recolte recolte = recolteRepository.findById(recolteId)
+                .orElseThrow(() -> new ResourceNotFoundException("Demande de collecte introuvable : " + recolteId));
+
+        StatutRecolte currentStatus = recolte.getStatut();
+        if (currentStatus != StatutRecolte.PLANIFIEE && currentStatus != StatutRecolte.EN_COURS) {
+            throw new BusinessConflictException(
+                    "La récolte " + recolte.getReference() + " ne peut pas passer à LIVREE depuis le statut " + currentStatus + "."
+            );
+        }
+        String motif = "Réceptionnée au pressoir " + pressoirCode + " (" + receptionReference + ", tournée " + tourneeCode + ")";
+        return transitionInterne(recolte, StatutRecolte.LIVREE, motif);
+    }
+
+    /**
+     * Transition J08 pour les récoltes non collectées d'une tournée interrompue :
+     * elles ne passent pas à LIVREE mais à INTERROMPUE lors du rapprochement au pressoir.
+     */
+    public RecolteResponseDTO marquerInterrompueDepuisReception(
+            String recolteId, String receptionReference, String tourneeCode) {
+        requireCurrentUserId();
+        if (!isPressoirStaff()) {
+            throw new AccessDeniedException("Seul le responsable pressoir ou un administrateur peut clôturer une collecte interrompue.");
+        }
+        Recolte recolte = recolteRepository.findById(recolteId)
+                .orElseThrow(() -> new ResourceNotFoundException("Demande de collecte introuvable : " + recolteId));
+
+        StatutRecolte currentStatus = recolte.getStatut();
+        if (currentStatus != StatutRecolte.PLANIFIEE && currentStatus != StatutRecolte.EN_COURS) {
+            return RecolteResponseDTO.fromEntity(recolte, vergerRepository.findById(recolte.getVergerId()).orElse(null));
+        }
+        String motif = "Tournée " + tourneeCode + " interrompue avant collecte (réception partielle " + receptionReference + ")";
+        return transitionInterne(recolte, StatutRecolte.INTERROMPUE, motif);
+    }
+
+    /**
+     * Transition J08 lors de la pesée officielle (LIVREE -> PESEE) ou d'une correction autorisée (PESEE -> PESEE).
+     */
+    public RecolteResponseDTO marquerPeseeDepuisPressoir(
+            String recolteId, String peseeReference, Double poidsNetKg, String motifCorrection) {
+        requireCurrentUserId();
+        if (!isPressoirStaff()) {
+            throw new AccessDeniedException("Seul le responsable pressoir ou un administrateur peut enregistrer une pesée.");
+        }
+        Recolte recolte = recolteRepository.findById(recolteId)
+                .orElseThrow(() -> new ResourceNotFoundException("Demande de collecte introuvable : " + recolteId));
+
+        StatutRecolte currentStatus = recolte.getStatut();
+        if (motifCorrection == null) {
+            if (currentStatus != StatutRecolte.LIVREE) {
+                throw new BusinessConflictException(
+                        "La récolte " + recolte.getReference() + " doit être au statut LIVREE pour être pesée (statut actuel : " + currentStatus + ")."
+                );
+            }
+            return transitionInterne(recolte, StatutRecolte.PESEE,
+                    "Pesée officielle " + peseeReference + " : " + poidsNetKg + " kg");
+        } else {
+            if (currentStatus != StatutRecolte.PESEE) {
+                throw new BusinessConflictException(
+                        "La récolte " + recolte.getReference() + " doit être au statut PESEE pour tracer une correction (statut actuel : " + currentStatus + ")."
+                );
+            }
+            return transitionInterne(recolte, StatutRecolte.PESEE,
+                    "Correction pesée " + peseeReference + " (" + poidsNetKg + " kg) : " + motifCorrection);
+        }
+    }
+
+    private RecolteResponseDTO transitionInterne(Recolte recolte, StatutRecolte targetStatus, String motif) {
+        String currentUserId = requireCurrentUserId();
         ActorInfo actor = resolveActor(currentUserId);
         Instant now = Instant.now(clock);
+        StatutRecolte previousStatus = recolte.getStatut();
 
-        recolte.setStatut(StatutRecolte.PLANIFIEE);
+        recolte.setStatut(targetStatus);
         List<HistoriqueStatutRecolte> history = new ArrayList<>(
                 recolte.getHistorique() != null ? recolte.getHistorique() : List.of()
         );
         history.add(new HistoriqueStatutRecolte(
-                StatutRecolte.VALIDEE,
-                StatutRecolte.PLANIFIEE,
+                previousStatus,
+                targetStatus,
                 actor.id(),
                 actor.name(),
                 actor.role(),
-                "Planifiée dans la tournée " + tourneeCode,
+                motif,
                 now
         ));
         recolte.setHistorique(history);
@@ -519,6 +607,15 @@ public class RecolteService {
                 "ROLE_ADMINISTRATEUR".equals(a.getAuthority())
                         || "ROLE_RESPONSABLE_COLLECTE".equals(a.getAuthority())
                         || "ROLE_RESPONSABLE_LOGISTIQUE".equals(a.getAuthority())
+        );
+    }
+
+    private boolean isPressoirStaff() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) return false;
+        return auth.getAuthorities().stream().anyMatch(a ->
+                "ROLE_ADMINISTRATEUR".equals(a.getAuthority())
+                        || "ROLE_RESPONSABLE_PRESSOIR".equals(a.getAuthority())
         );
     }
 

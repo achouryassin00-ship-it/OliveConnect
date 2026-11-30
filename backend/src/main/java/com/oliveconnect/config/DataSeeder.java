@@ -2,12 +2,14 @@ package com.oliveconnect.config;
 
 import com.oliveconnect.entity.*;
 import com.oliveconnect.repository.ParcelleRepository;
+import com.oliveconnect.repository.PressoirRepository;
 import com.oliveconnect.repository.RecolteRepository;
 import com.oliveconnect.repository.RessourceRepository;
 import com.oliveconnect.repository.TourneeRepository;
 import com.oliveconnect.repository.UserRepository;
 import com.oliveconnect.repository.VarieteRepository;
 import com.oliveconnect.repository.VergerRepository;
+import com.oliveconnect.service.MaturiteAlertService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,6 +38,8 @@ public class DataSeeder implements CommandLineRunner {
     private final RecolteRepository recolteRepository;
     private final RessourceRepository ressourceRepository;
     private final TourneeRepository tourneeRepository;
+    private final PressoirRepository pressoirRepository;
+    private final MaturiteAlertService maturiteAlertService;
     private final PasswordEncoder passwordEncoder;
     private final String defaultPassword;
 
@@ -49,6 +53,8 @@ public class DataSeeder implements CommandLineRunner {
                       RecolteRepository recolteRepository,
                       RessourceRepository ressourceRepository,
                       TourneeRepository tourneeRepository,
+                      PressoirRepository pressoirRepository,
+                      MaturiteAlertService maturiteAlertService,
                       PasswordEncoder passwordEncoder,
                       @Value("${oliveconnect.seed.default-password:Password123!}") String defaultPassword) {
         this.varieteRepository = varieteRepository;
@@ -58,6 +64,8 @@ public class DataSeeder implements CommandLineRunner {
         this.recolteRepository = recolteRepository;
         this.ressourceRepository = ressourceRepository;
         this.tourneeRepository = tourneeRepository;
+        this.pressoirRepository = pressoirRepository;
+        this.maturiteAlertService = maturiteAlertService;
         this.passwordEncoder = passwordEncoder;
         this.defaultPassword = defaultPassword;
     }
@@ -80,11 +88,12 @@ public class DataSeeder implements CommandLineRunner {
         Variete zalmati = upsertVariete("ZALMATI", "Zalmati de Zarzis/Sfax", 0.60, 2.0, true);
         Variete oueslati = upsertVariete("OUESLATI", "Oueslati", 0.68, 1.9, true);
 
-        // 2. Utilisateurs (1 Admin, 1 Responsable Collecte, 1 Logistique, 1 Chef d'équipe, 3 Agriculteurs)
+        // 2. Utilisateurs (1 Admin, 1 Responsable Collecte, 1 Logistique, 1 Chef d'équipe, 1 Responsable Pressoir, 3 Agriculteurs)
         User admin = upsertUser("Mohamed Admin", "admin@oliveconnect.tn", Set.of(Role.ADMINISTRATEUR));
         User collecte = upsertUser("Sami Responsable", "collecte@oliveconnect.tn", Set.of(Role.RESPONSABLE_COLLECTE));
         upsertUser("Nizar Logistique", "logistique@oliveconnect.tn", Set.of(Role.RESPONSABLE_LOGISTIQUE));
         User chef = upsertUser("Tarek Chef Equipe", "chef@oliveconnect.tn", Set.of(Role.CHEF_EQUIPE));
+        upsertUser("Karim Pressoir", "pressoir@oliveconnect.tn", Set.of(Role.RESPONSABLE_PRESSOIR));
         User ali = upsertUser("Ali Ben M'Barek", "ali.benmbarek@sfax.tn", Set.of(Role.AGRICULTEUR));
         User fatma = upsertUser("Fatma Triki", "fatma.triki@sfax.tn", Set.of(Role.AGRICULTEUR));
         User habib = upsertUser("Habib Kammoun", "habib.kammoun@sfax.tn", Set.of(Role.AGRICULTEUR));
@@ -93,29 +102,29 @@ public class DataSeeder implements CommandLineRunner {
         // Verger 1 (Ali) : El Hencha (~35.13, 10.74), multi-variétés VER-09
         Verger vrg1 = upsertVerger("VRG-SFX-001", "Verger El Hencha Nord", ali.getId(), "El Hencha",
                 new GeoJsonPoint(10.74, 35.13), 4.5, SourcePosition.AUTO, 15.5, 250, 2005, true);
-        upsertParcelle(vrg1.getId(), "Parcelle Nord A", chemlali.getId(), 8.0, true);
-        upsertParcelle(vrg1.getId(), "Parcelle Nord B", zalmati.getId(), 7.5, true);
+        upsertParcelle(vrg1.getId(), "Parcelle Nord A", chemlali.getId(), 8.0, true, 0.69);
+        upsertParcelle(vrg1.getId(), "Parcelle Nord B", zalmati.getId(), 7.5, true, null);
 
         // Verger 2 (Ali) : Mahrès (~34.53, 10.50), position manuelle et précision nulle (VER-04), surface décimale
         Verger vrg2 = upsertVerger("VRG-SFX-002", "Verger Mahrès Sud", ali.getId(), "Mahrès",
                 new GeoJsonPoint(10.50, 34.53), null, SourcePosition.MANUEL, 8.25, 120, 2012, true);
-        upsertParcelle(vrg2.getId(), "Parcelle Mahrès Centre", chemlali.getId(), 8.25, true);
+        upsertParcelle(vrg2.getId(), "Parcelle Mahrès Centre", chemlali.getId(), 8.25, true, 0.48);
 
         // Verger 3 (Fatma) : El Amra (~34.97, 10.85), multi-parcelles
         Verger vrg3 = upsertVerger("VRG-SFX-003", "Verger El Amra", fatma.getId(), "El Amra",
                 new GeoJsonPoint(10.85, 34.97), 5.0, SourcePosition.AUTO, 20.0, 320, 1998, true);
-        upsertParcelle(vrg3.getId(), "Parcelle Amra Est", chetoui.getId(), 12.0, true);
-        upsertParcelle(vrg3.getId(), "Parcelle Amra Ouest", oueslati.getId(), 8.0, true);
+        upsertParcelle(vrg3.getId(), "Parcelle Amra Est", chetoui.getId(), 12.0, true, 0.78);
+        upsertParcelle(vrg3.getId(), "Parcelle Amra Ouest", oueslati.getId(), 8.0, true, null);
 
         // Verger 4 (Fatma) : Sakiet Ezzit (~34.80, 10.76), inactif (INT-03)
         Verger vrg4 = upsertVerger("VRG-SFX-004", "Verger Sakiet Ezzit Ancien", fatma.getId(), "Sakiet Ezzit",
                 new GeoJsonPoint(10.76, 34.80), 10.0, SourcePosition.AUTO, 5.0, 80, 1985, false);
-        upsertParcelle(vrg4.getId(), "Parcelle Sakiet Sud", chemlali.getId(), 5.0, false);
+        upsertParcelle(vrg4.getId(), "Parcelle Sakiet Sud", chemlali.getId(), 5.0, false, null);
 
         // Verger 5 (Habib) : Sakiet Ezzit (~34.80, 10.76), même coordonnées que VRG-SFX-004 (VER-11)
         Verger vrg5 = upsertVerger("VRG-SFX-005", "Verger Sakiet Ezzit Nouveau", habib.getId(), "Sakiet Ezzit",
                 new GeoJsonPoint(10.76, 34.80), 3.2, SourcePosition.AUTO, 6.5, 110, 2018, true);
-        upsertParcelle(vrg5.getId(), "Parcelle Sakiet Oliviers Jeunes", chemlali.getId(), 6.5, true);
+        upsertParcelle(vrg5.getId(), "Parcelle Sakiet Oliviers Jeunes", chemlali.getId(), 6.5, true, null);
 
         // 4. Demandes de collecte initiales (idempotentes par reference)
         LocalDate todayTunis = LocalDate.now(ZoneId.of("Africa/Tunis"));
@@ -218,9 +227,21 @@ public class DataSeeder implements CommandLineRunner {
                 List.of(), List.of(ouv4.getId(), ouv5.getId()),
                 List.of(tr1.getId()), List.of(bn2.getId(), bn3.getId()), 0.0);
 
-        log.info("Peuplement des données terminé : Variétés={}, Utilisateurs={}, Vergers={}, Parcelles={}, Récoltes={}, Ressources={}, Tournées={}",
+        // 7. Pressoirs coopératifs de Sfax (J08)
+        upsertPressoir("PRS-SFX-01", "Pressoir Coopératif Sfax Nord", "Sakiet Ezzit",
+                new GeoJsonPoint(10.77, 34.81), 25000.0);
+        upsertPressoir("PRS-SFX-02", "Pressoir El Hencha", "El Hencha",
+                new GeoJsonPoint(10.74, 35.12), 15000.0);
+        upsertPressoir("PRS-SFX-03", "Pressoir Mahrès Sud", "Mahrès",
+                new GeoJsonPoint(10.50, 34.54), 10000.0);
+
+        // 8. Évaluation initiale des alertes de maturité (idempotente)
+        maturiteAlertService.verifierMaturiteParcelles();
+
+        log.info("Peuplement des données terminé : Variétés={}, Utilisateurs={}, Vergers={}, Parcelles={}, Récoltes={}, Ressources={}, Tournées={}, Pressoirs={}",
                 varieteRepository.count(), userRepository.count(), vergerRepository.count(),
-                parcelleRepository.count(), recolteRepository.count(), ressourceRepository.count(), tourneeRepository.count());
+                parcelleRepository.count(), recolteRepository.count(), ressourceRepository.count(),
+                tourneeRepository.count(), pressoirRepository.count());
     }
 
     private Variete upsertVariete(String code, String nom, Double seuilMaturite, Double rendementMoyenTHa, boolean actif) {
@@ -255,11 +276,30 @@ public class DataSeeder implements CommandLineRunner {
         });
     }
 
-    private Parcelle upsertParcelle(String vergerId, String nom, String varieteId, Double surfaceHa, boolean actif) {
-        return parcelleRepository.findByVergerIdAndNom(vergerId, nom).orElseGet(() -> {
+    private Parcelle upsertParcelle(String vergerId, String nom, String varieteId, Double surfaceHa, boolean actif, Double indiceMaturite) {
+        return parcelleRepository.findByVergerIdAndNom(vergerId, nom).map(existing -> {
+            if (existing.getIndiceMaturite() == null && indiceMaturite != null) {
+                existing.setIndiceMaturite(indiceMaturite);
+                existing.setDateReleveMaturite(Instant.now());
+                return parcelleRepository.save(existing);
+            }
+            return existing;
+        }).orElseGet(() -> {
             Parcelle p = new Parcelle(null, vergerId, nom, varieteId, surfaceHa, actif);
+            if (indiceMaturite != null) {
+                p.setIndiceMaturite(indiceMaturite);
+                p.setDateReleveMaturite(Instant.now());
+            }
             return parcelleRepository.save(p);
         });
+    }
+
+    private Pressoir upsertPressoir(String code, String nom, String commune, GeoJsonPoint localisation, Double capaciteTotaleKg) {
+        String cleanCode = code.trim().toUpperCase(Locale.ROOT);
+        return pressoirRepository.findByCode(cleanCode).orElseGet(() ->
+                pressoirRepository.save(new Pressoir(null, cleanCode, nom, commune, localisation,
+                        capaciteTotaleKg, 0.0, StatutPressoir.OUVERT, true))
+        );
     }
 
     private Recolte upsertRecolte(String reference, String proprietaireId, String vergerId,

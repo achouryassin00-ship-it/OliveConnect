@@ -18,6 +18,8 @@ public class ParcelleRequestDTO {
     @Positive(message = "La surface doit être strictement positive.")
     private Double surfaceHa;
 
+    private Double indiceMaturite;
+
     private Long version;
 
     public ParcelleRequestDTO() {
@@ -45,6 +47,14 @@ public class ParcelleRequestDTO {
 
     public void setSurfaceHa(Double surfaceHa) {
         this.surfaceHa = surfaceHa;
+    }
+
+    public Double getIndiceMaturite() {
+        return indiceMaturite;
+    }
+
+    public void setIndiceMaturite(Double indiceMaturite) {
+        this.indiceMaturite = indiceMaturite;
     }
 
     public Long getVersion() {

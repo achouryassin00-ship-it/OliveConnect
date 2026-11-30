@@ -7,6 +7,8 @@ import { AuthPage } from "./pages/Auth";
 import { HelpPage } from "./pages/Help";
 import { HarvestPage } from "./features/harvests/HarvestPage";
 import { FieldPage } from "./features/terrain/FieldPage";
+import { PressoirPage } from "./features/pressoir/PressoirPage";
+import { AlertsPage } from "./features/alertes/AlertsPage";
 import { apiEnabled } from "./api/config";
 export function App() {
   const { pathname } = useLocation();
@@ -30,13 +32,22 @@ export function App() {
             apiEnabled ? <FieldPage /> : <ModulePage module="tournees" />
           }
         />
+        <Route
+          path="pressoir"
+          element={
+            apiEnabled ? <PressoirPage /> : <ModulePage module="pressoir" />
+          }
+        />
+        <Route
+          path="alertes"
+          element={
+            apiEnabled ? <AlertsPage /> : <ModulePage module="alertes" />
+          }
+        />
         {[
           "vergers",
-          "alertes",
-
           "ressources",
           "carte",
-          "pressoir",
           "statistiques",
           "administration",
         ].map((module) => (

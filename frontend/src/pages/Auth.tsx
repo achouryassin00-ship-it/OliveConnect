@@ -44,9 +44,11 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             <LoginForm
               onSuccess={(user) =>
                 navigate(
-                  user.roles.includes("CHEF_EQUIPE")
-                    ? "/tournees"
-                    : "/collectes",
+                  user.roles.includes("RESPONSABLE_PRESSOIR")
+                    ? "/pressoir"
+                    : user.roles.includes("CHEF_EQUIPE")
+                      ? "/tournees"
+                      : "/collectes",
                 )
               }
             />

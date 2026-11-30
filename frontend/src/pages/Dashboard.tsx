@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ShoppingBasket,
@@ -10,7 +11,204 @@ import {
 import { campaign, weeklyVolumes, alerts, orchards } from "../demo/data";
 import { Badge, PageHeading, Panel } from "../components/ui";
 import { HarvestTable } from "../components/HarvestTable";
+import { apiEnabled } from "../api/config";
+import { useAuth } from "../auth/context";
+import {
+  getAlertes,
+  getDashboardIndicateurs,
+  type AlerteDTO,
+  type DashboardIndicateursDTO,
+} from "../api/pressoir";
+import { number } from "../lib/format";
+
 export function Dashboard() {
+  const { session, expire } = useAuth();
+  const [liveStats, setLiveStats] = useState<DashboardIndicateursDTO | null>(null);
+  const [liveAlerts, setLiveAlerts] = useState<AlerteDTO[]>([]);
+  const [liveError, setLiveError] = useState("");
+
+  useEffect(() => {
+    if (!apiEnabled || !session?.token) return;
+    let cancelled = false;
+    Promise.all([
+      getDashboardIndicateurs(session.token),
+      getAlertes(session.token, "OUVERTE"),
+    ])
+      .then(([stats, alertPage]) => {
+        if (cancelled) return;
+        setLiveStats(stats);
+        setLiveAlerts(alertPage.items.slice(0, 5));
+        setLiveError("");
+      })
+      .catch((e: { status?: number; message?: string }) => {
+        if (cancelled) return;
+        if (e?.status === 401) expire();
+        else setLiveError(e?.message || "Impossible de charger les indicateurs.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.token, expire]);
+
+  if (apiEnabled && !session?.token) {
+    return (
+      <>
+        <PageHeading
+          title="Tableau de bord OliveConnect"
+          description="Connectez-vous pour consulter les indicateurs agrégés depuis MongoDB."
+          action={
+            <Link className="button" to="/connexion">
+              Se connecter
+            </Link>
+          }
+        />
+        <Panel title="Session requise en mode connecté">
+          <p className="muted">
+            Les indicateurs réels de campagne, les alertes de maturité et les pesées au pressoir
+            nécessitent une authentification JWT.
+          </p>
+        </Panel>
+      </>
+    );
+  }
+
+  if (apiEnabled && session?.token) {
+    const daily = liveStats?.volumesJournaliers ?? [];
+    const maxDayKg = Math.max(1000, ...daily.map((d) => d.poidsNetKg));
+    const metrics = [
+      [
+        "Collectes actives",
+        liveStats ? String(liveStats.collectesActives) : "…",
+        "DEMANDEE, VALIDEE, PLANIFIEE, EN_COURS",
+        ShoppingBasket,
+      ],
+      [
+        "Tonnage pesé net",
+        liveStats ? `${number(liveStats.tonnagePeseNetKg)} kg` : "…",
+        liveStats
+          ? `Déclaré terrain : ${number(liveStats.tonnageDeclareTerrainKg)} kg`
+          : "Agrégation MongoDB",
+        Sprout,
+      ],
+      [
+        "Alertes maturité ouvertes",
+        liveStats ? String(liveStats.alertesMaturiteOuvertes).padStart(2, "0") : "…",
+        "Détection planifiée par parcelle",
+        Bell,
+      ],
+      [
+        "Taux de réalisation",
+        liveStats ? `${number(liveStats.tauxRealisationPct)} %` : "…",
+        liveStats
+          ? `Occupation pressoirs : ${number(liveStats.tauxOccupationPressoirsPct)} %`
+          : "Calcul MongoDB",
+        CircleCheck,
+      ],
+    ] as const;
+
+    return (
+      <>
+        <PageHeading
+          title={`Bonjour, ${session.user.name}`}
+          description="Indicateurs de campagne issus des agrégations MongoDB (fuseau Africa/Tunis)."
+          action={
+            <span className="date-chip">
+              <CalendarDays size={17} />{" "}
+              {liveStats
+                ? `${liveStats.periode.dateDebut} → ${liveStats.periode.dateFin}`
+                : "Chargement…"}
+            </span>
+          }
+        />
+        {liveError && (
+          <p className="form-error" role="alert">
+            {liveError}
+          </p>
+        )}
+        <div className="metrics">
+          {metrics.map(([title, value, detail, Icon]) => (
+            <section className="metric" key={title}>
+              <div className="metric-top">
+                <span>{title}</span>
+                <Icon size={20} />
+              </div>
+              <strong>{value}</strong>
+              <small>{detail}</small>
+            </section>
+          ))}
+        </div>
+        <div className="dashboard-grid">
+          <Panel
+            title="Volumes pesés journaliers (Africa/Tunis)"
+            action={
+              <Badge tone="gray">
+                {liveStats ? `${liveStats.nombrePesees} pesée(s)` : "MongoDB"}
+              </Badge>
+            }
+          >
+            <div className="chart-summary">
+              <strong>
+                {liveStats ? number(liveStats.tonnagePeseNetKg) : "0"}{" "}
+                <span>kg nets</span>
+              </strong>
+              <span className="muted">
+                {liveStats?.nombrePeseesCorrigees
+                  ? `${liveStats.nombrePeseesCorrigees} correction(s) incluse(s)`
+                  : "Totaux nets courants"}
+              </span>
+            </div>
+            <div className="chart" role="img" aria-label="Volumes journaliers pesés au pressoir">
+              <div className="chart-axis">
+                <span>{number(Math.round(maxDayKg))} kg</span>
+                <span>{number(Math.round(maxDayKg / 2))} kg</span>
+                <span>0</span>
+              </div>
+              <div className="bars">
+                {daily.map((d) => (
+                  <div className="bar-column" key={d.date}>
+                    <span className="bar-value">{Math.round(d.poidsNetKg)}</span>
+                    <div
+                      className={`bar ${d.poidsNetKg > 0 ? "highlight" : ""}`}
+                      style={{ height: `${Math.min(100, (d.poidsNetKg / maxDayKg) * 100)}%` }}
+                    />
+                    <span className="bar-label">{d.date.slice(5)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Panel>
+          <Panel
+            title="Alertes de maturité ouvertes"
+            action={<Badge tone="amber">{liveAlerts.length} affichée(s)</Badge>}
+          >
+            {liveAlerts.length === 0 ? (
+              <p className="muted">Aucune alerte ouverte actuellement.</p>
+            ) : (
+              liveAlerts.map((a) => (
+                <Link to="/alertes" className="priority-item" key={a.id}>
+                  <span
+                    className={`priority-icon ${a.severite === "URGENTE" ? "red" : "amber"}`}
+                  >
+                    <Bell size={20} />
+                  </span>
+                  <div>
+                    <strong>{a.titre}</strong>
+                    <p>
+                      {a.vergerNom} · {a.parcelleNom}
+                    </p>
+                    <Badge tone={a.severite === "URGENTE" ? "red" : "amber"}>
+                      {a.severite}
+                    </Badge>
+                  </div>
+                </Link>
+              ))
+            )}
+          </Panel>
+        </div>
+      </>
+    );
+  }
+
   const metrics = [
     [
       "Collectes actives",

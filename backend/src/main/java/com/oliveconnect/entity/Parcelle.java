@@ -22,6 +22,10 @@ public class Parcelle {
 
     private Double surfaceHa;
 
+    private Double indiceMaturite;
+
+    private Instant dateReleveMaturite;
+
     private boolean actif = true;
 
     @Version
@@ -83,6 +87,22 @@ public class Parcelle {
 
     public void setSurfaceHa(Double surfaceHa) {
         this.surfaceHa = surfaceHa;
+    }
+
+    public Double getIndiceMaturite() {
+        return indiceMaturite;
+    }
+
+    public void setIndiceMaturite(Double indiceMaturite) {
+        this.indiceMaturite = indiceMaturite;
+    }
+
+    public Instant getDateReleveMaturite() {
+        return dateReleveMaturite;
+    }
+
+    public void setDateReleveMaturite(Instant dateReleveMaturite) {
+        this.dateReleveMaturite = dateReleveMaturite;
     }
 
     public boolean isActif() {

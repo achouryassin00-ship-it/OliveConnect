@@ -2,7 +2,8 @@ import { useRef, useState, type FormEvent } from "react";
 import { useAuth } from "../auth/context";
 import { ApiError } from "../api/client";
 import { apiEnabled } from "../api/config";
-export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
+import type { User } from "../types/domain";
+export function LoginForm({ onSuccess }: { onSuccess?: (user: User) => void }) {
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -16,9 +17,9 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
     setBusy(true);
     setError("");
     try {
-      await login(email, password);
+      const user = await login(email, password);
       setPassword("");
-      onSuccess?.();
+      onSuccess?.(user);
     } catch (e) {
       setError(
         e instanceof ApiError

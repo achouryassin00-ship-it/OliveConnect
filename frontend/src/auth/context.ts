@@ -7,7 +7,7 @@ export interface Session {
 }
 export interface AuthState {
   session: Session | null;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
   expire: () => void;
 }

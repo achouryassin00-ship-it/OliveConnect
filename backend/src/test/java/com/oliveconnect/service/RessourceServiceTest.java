@@ -43,7 +43,7 @@ public class RessourceServiceTest {
 
     @BeforeEach
     void setUp() {
-        ressourceService = new RessourceService(ressourceRepository, tourneeRepository);
+        ressourceService = new RessourceService(ressourceRepository, tourneeRepository, new com.oliveconnect.security.SecurityService());
     }
 
     @Test

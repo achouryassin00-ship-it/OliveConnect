@@ -8,6 +8,19 @@ import org.springframework.stereotype.Service;
 @Service("securityService")
 public class SecurityService {
 
+    public static boolean isChefEquipeOnly() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) return false;
+        boolean hasStaff = auth.getAuthorities().stream().anyMatch(a ->
+                "ROLE_ADMINISTRATEUR".equals(a.getAuthority())
+                        || "ROLE_RESPONSABLE_COLLECTE".equals(a.getAuthority())
+                        || "ROLE_RESPONSABLE_LOGISTIQUE".equals(a.getAuthority())
+        );
+        boolean hasChef = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_CHEF_EQUIPE".equals(a.getAuthority()));
+        return hasChef && !hasStaff;
+    }
+
     public boolean isOwner(String ownerId) {
         if (ownerId == null) return false;
         Authentication authentication = getValidAuthentication();

@@ -62,7 +62,7 @@ npm run dev
 
 L'interface est accessible sur [http://127.0.0.1:5173](http://127.0.0.1:5173).
 
-### Mode connecté Jour 5
+### Mode connecté des parcours agriculteur et terrain
 
 Sans configuration, `/collectes` utilise la démonstration en mémoire. Pour la connexion réelle à Spring Boot + MongoDB, créer un `.env` à la **racine** contenant uniquement :
 
@@ -78,13 +78,15 @@ Ouvrir `/connexion`, utiliser un compte agriculteur (ex. `ali.benmbarek@sfax.tn`
 - **Détail, historique & annulation** : consultation `GET /api/recoltes/{id}` avec chronologie persistée et annulation confirmée (`POST /api/recoltes/{id}/annuler`) tant que la demande est `DEMANDEE` ou `VALIDEE`.
 - **Démonstration isolée** : `/demo/collectes` conserve un jeu de données fictives séparé, même en mode connecté.
 
-Le JWT reste uniquement en mémoire (un rechargement nécessite une reconnexion). Les modules hors parcours authentification/vergers/récoltes (tournées, ressources, carte Leaflet, pressoir, alertes autonomes) restent des aperçus pour les jours suivants.
+Le JWT reste en mémoire. Un rechargement nécessite une reconnexion.
+
+Pour le parcours mobile J07, utiliser le compte de développement `chef@oliveconnect.tn` et le mot de passe du seed. La connexion ouvre `/tournees`. Sur une base neuve, ouvrir T-001 pour consulter l’équipe et les vergers, démarrer la tournée, enregistrer les kilogrammes récoltés et clôturer. Les événements et les quantités sont enregistrés dans MongoDB. Les écrans autonomes de ressources, carte, pressoir et alertes restent des aperçus.
 
 ---
 
 ## 4. Vérification et Tests
 
-### Backend (99 tests automatisés)
+### Backend
 ```bash
 cd backend
 ./mvnw test
@@ -106,7 +108,7 @@ npm test
 npm run test:e2e
 ```
 
-La suite navigateur (`test:e2e`) lance Vite sur 5173 (démo) et 5174 (API avec réponses HTTP interceptées) : 15 tests couvrent la démo, la création/idempotence, le détail/annulation, les erreurs HTTP 400/401/403/404/409, la panne réseau et le responsive 320 px.
+La suite navigateur (`test:e2e`) lance Vite sur 5173 (démo) et 5174 (API avec réponses HTTP interceptées). Ses 16 tests couvrent la navigation, les formulaires, les réponses HTTP, le parcours terrain après une panne réseau et les écrans mobiles.
 
 Pour le **parcours réel React → Spring Boot → MongoDB** dans une base QA isolée (`oliveconnect_j05_qa_*`) :
 ```bash
@@ -132,7 +134,7 @@ cd ../frontend && JAVA_HOME=/chemin/vers/jdk21+ python3 scripts/verify-live.py
 
 - [Schéma et modèle MongoDB](docs/MONGODB_SCHEMA.md)
 - [Contrat d'API validé](docs/API_CONTRACT.md)
-- [Rapport de passation Jour 5 vers Jour 6](HANDOFF.md)
+- [Rapport de passation du Jour 7 au Jour 8](HANDOFF.md)
 - [Archives des passations précédentes](docs/HANDOFF.md)
 - [Audit et frontières d’intégration Jour 4](docs/J04_INTEGRATION.md)
 - [Fixtures JSON exportées](database/seed/)

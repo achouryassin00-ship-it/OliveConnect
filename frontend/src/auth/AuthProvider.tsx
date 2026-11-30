@@ -18,6 +18,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         "Votre compte est désactivé.",
       );
     setSession({ token: response.token, user, expired: false });
+    return user;
   }
   async function logout() {
     const token = session?.token;

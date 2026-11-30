@@ -425,3 +425,30 @@ Passe une tournée `BROUILLON` &rarr; `PLANIFIEE`.
 #### `POST /api/tournees/{id}/annuler`
 Annule une tournée (`BROUILLON` ou `PLANIFIEE` &rarr; `ANNULEE`). Refusée (`409`) dès `EN_COURS` ou `TERMINEE`.
 
+### 3.8. Exécution terrain (Jour 7)
+
+Les quatre routes exigent le JWT d’un `CHEF_EQUIPE`. Le service vérifie l’affectation via l’identifiant du compte, y compris pour un chef multirôle. Les créneaux renvoyés par le calendrier de ressource J06 sont également filtrés pour un chef sans rôle de supervision.
+
+| Méthode et chemin | Entrée | Réponse 200 |
+| --- | --- | --- |
+| `GET /api/tournees/terrain` | `page` à partir de 0 | PageResponse de détails des tournées actives affectées, 10 par page dans l’ordre de début |
+| `GET /api/tournees/{id}/terrain` | Identifiant de tournée | Détail terrain |
+| `POST /api/tournees/{id}/terrain/transitions` | `{"version":0,"statut":"EN_COURS"}` | Détail avec statut et événement persistés |
+| `PUT /api/tournees/{id}/terrain/recoltes/{recolteId}/quantite` | `{"version":1,"quantiteKg":825.5}` | Détail après saisie du total terrain |
+
+Le détail comprend `id, code, debut, fin, statut, version, chef, equipe, tracteurs, bennes, etapes, operations`. Les ressources comportent leur code et leur libellé. Chaque étape fournit `id, reference, verger, estimationKg`. La liste conserve l’ordre des récoltes affectées. Les événements comportent `statut, recolteId, quantiteKg, acteur, horodatage`. Pour une transition, la quantité et l’identifiant de récolte valent null. Pour une saisie, les deux champs sont renseignés. Les dates représentent des instants UTC, affichés en Africa/Tunis.
+
+Transitions terrain autorisées · PLANIFIEE → EN_COURS, puis EN_COURS → INTERROMPUE ou TERMINEE. La clôture nécessite un total pour chaque récolte. La quantité doit être finie, strictement positive et appartenir à une récolte affectée à la tournée en cours. Le total déclaré doit tenir dans les bennes affectées.
+
+Les écritures portent la version lue. Le document `tournees` utilise le verrouillage optimiste de Spring Data. Une répétition de saisie pour la même récolte renvoie 409, même avec la version actualisée. Une tournée antérieure au J07 commence avec un journal terrain vide.
+
+| HTTP | Signification |
+| --- | --- |
+| 400 | Corps ou version invalide, quantité invalide ou capacité dépassée |
+| 401 | Authentification requise ou expirée |
+| 403 | Rôle ou affectation insuffisante |
+| 404 | Tournée absente ou inactive, ou collecte hors tournée |
+| 409 | Version périmée, transition interdite, saisie déjà enregistrée ou clôture incomplète |
+
+Après un 409 ou une rupture réseau, relire le détail avant toute nouvelle tentative. La pesée et la réception relèvent du Jour 8.
+

@@ -41,7 +41,15 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               : "Votre campagne commence ici."}
           </p>
           {!register ? (
-            <LoginForm onSuccess={() => navigate("/collectes")} />
+            <LoginForm
+              onSuccess={(user) =>
+                navigate(
+                  user.roles.includes("CHEF_EQUIPE")
+                    ? "/tournees"
+                    : "/collectes",
+                )
+              }
+            />
           ) : (
             <>
               <div className="module-note">

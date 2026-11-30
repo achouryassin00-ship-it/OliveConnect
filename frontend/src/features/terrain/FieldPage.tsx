@@ -273,7 +273,7 @@ function TourDetails({ token, id }: { token: string; id: string }) {
                         }
                       />
                     </label>
-                    <button disabled={busy || !!failure}>
+                    <button type="submit" disabled={busy || !!failure}>
                       Enregistrer la quantité
                     </button>
                   </form>

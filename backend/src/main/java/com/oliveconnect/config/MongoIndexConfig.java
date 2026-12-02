@@ -11,6 +11,9 @@ import com.oliveconnect.entity.Tournee;
 import com.oliveconnect.entity.User;
 import com.oliveconnect.entity.Variete;
 import com.oliveconnect.entity.Verger;
+import com.oliveconnect.importation.entity.ImportJob;
+import com.oliveconnect.importation.entity.MeteoReleve;
+import com.oliveconnect.importation.entity.ReleveMaturite;
 import org.bson.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,6 +54,7 @@ public class MongoIndexConfig {
         createReceptionsIndexes();
         createPeseesIndexes();
         createAlertesIndexes();
+        createImportIndexes();
 
         log.info("Tous les index MongoDB ont été initialisés avec succès.");
     }
@@ -317,5 +321,41 @@ public class MongoIndexConfig {
                 .named("idx_alertes_verger_statut");
         mongoTemplate.indexOps(Alerte.class).ensureIndex(vergerStatutIndex);
         log.info("Index créé ou vérifié : alertes [idx_alertes_verger_statut]");
+    }
+
+    public void createImportIndexes() {
+        // IMP-06 : unicité SHA-256 pour éviter le réimport d'un fichier déjà traité avec succès ou en cours
+        Index sha256UniqueIndex = new Index()
+                .on("sha256", Sort.Direction.ASC)
+                .unique()
+                .partial(PartialIndexFilter.of(
+                        Criteria.where("statut").in("EN_COURS", "SUCCES", "PARTIEL")
+                ))
+                .named("idx_import_jobs_sha256_unique");
+        mongoTemplate.indexOps(ImportJob.class).ensureIndex(sha256UniqueIndex);
+        log.info("Index créé ou vérifié : import_jobs [idx_import_jobs_sha256_unique]");
+
+        Index debutDescIndex = new Index()
+                .on("debutUtc", Sort.Direction.DESC)
+                .named("idx_import_jobs_debut");
+        mongoTemplate.indexOps(ImportJob.class).ensureIndex(debutDescIndex);
+        log.info("Index créé ou vérifié : import_jobs [idx_import_jobs_debut]");
+
+        Index maturiteKeyIndex = new Index()
+                .on("parcelleId", Sort.Direction.ASC)
+                .on("horodatage", Sort.Direction.ASC)
+                .on("source", Sort.Direction.ASC)
+                .unique()
+                .named("idx_releves_maturite_unique");
+        mongoTemplate.indexOps(ReleveMaturite.class).ensureIndex(maturiteKeyIndex);
+        log.info("Index créé ou vérifié : releves_maturite [idx_releves_maturite_unique]");
+
+        Index meteoKeyIndex = new Index()
+                .on("zone", Sort.Direction.ASC)
+                .on("horodatage", Sort.Direction.ASC)
+                .unique()
+                .named("idx_meteo_zone_horodatage_unique");
+        mongoTemplate.indexOps(MeteoReleve.class).ensureIndex(meteoKeyIndex);
+        log.info("Index créé ou vérifié : meteo [idx_meteo_zone_horodatage_unique]");
     }
 }

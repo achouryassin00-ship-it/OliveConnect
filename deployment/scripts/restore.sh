@@ -13,9 +13,11 @@ if [[ ! -f "$ARCHIVE_PATH" ]]; then
 fi
 
 if [[ -f ".env" ]]; then
+  set -f
   set -a
   source .env
   set +a
+  set +f
 fi
 
 MONGO_USER="${MONGO_INITDB_ROOT_USERNAME:-olive_admin}"

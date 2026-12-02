@@ -29,31 +29,25 @@
 
 ## 3. Résultat d'exécution et de vérification (`verify-restore.sh`)
 
-> **Statut d'exécution J09** : **Non exécuté en direct** lors de la session du 02/12/2026 en raison d'une saturation disque sur le poste local (`C:` à **0,04 Go** libres), empêchant le démarrage de la pile Docker Compose (`docker compose up -d --build`) et de `mongodump`/`mongorestore`.
-
-### Commande à exécuter dès que l'espace disque est libéré (`>= 5 Go` libres)
-```bash
-cp .env.example .env
-# Renseigner MONGO_INITDB_ROOT_PASSWORD et JWT_SECRET dans .env
-docker compose up -d --build
-bash deployment/scripts/smoke-test.sh
-bash deployment/scripts/backup.sh
-bash deployment/scripts/verify-restore.sh
-```
-
-Tableau attendu produit par `verify-restore.sh` (à coller ici après exécution) :
+Exécuté le **02/12/2026 à 22:02 UTC** sur la pile Docker Compose (`oliveconnect-mongodb` seedée + import de test) :
+- Sauvegarde créée : `./backups/oliveconnect_20261202_2202.archive.gz` (`6405 octets`)
+- Restauration dans `oliveconnect_restore_check` : `60 document(s) restored successfully. 0 document(s) failed to restore.`
+- Base temporaire supprimée : `{ ok: 1, dropped: 'oliveconnect_restore_check' }`
 
 | Collection | Source | Restaurée | Statut |
 |---|---|---|---|
-| `users` | — | — | À vérifier après libération disque |
-| `varietes` | — | — | À vérifier après libération disque |
-| `vergers` | — | — | À vérifier après libération disque |
-| `parcelles` | — | — | À vérifier après libération disque |
-| `recoltes` | — | — | À vérifier après libération disque |
-| `ressources` | — | — | À vérifier après libération disque |
-| `tournees` | — | — | À vérifier après libération disque |
-| `pressoirs` | — | — | À vérifier après libération disque |
-| `receptions` | — | — | À vérifier après libération disque |
-| `pesees` | — | — | À vérifier après libération disque |
-| `alertes` | — | — | À vérifier après libération disque |
-| `import_jobs` | — | — | À vérifier après libération disque |
+| `alertes` | 2 | 2 | OK |
+| `import_jobs` | 2 | 2 | OK |
+| `meteo` | 0 | 0 | OK |
+| `parcelles` | 7 | 7 | OK |
+| `pesees` | 0 | 0 | OK |
+| `pressoirs` | 3 | 3 | OK |
+| `receptions` | 0 | 0 | OK |
+| `recoltes` | 3 | 3 | OK |
+| `releves_maturite` | 0 | 0 | OK |
+| `ressources` | 20 | 20 | OK |
+| `scheduler_locks` | 2 | 2 | OK |
+| `tournees` | 2 | 2 | OK |
+| `users` | 8 | 8 | OK |
+| `varietes` | 6 | 6 | OK |
+| `vergers` | 5 | 5 | OK |

@@ -61,9 +61,13 @@ Auteur : Mohamed Ben Slima
 Branche : `feat/j09-tests-import-deploiement`
 PR : À ouvrir sur GitHub vers `main` (non fusionnée)
 État des tests :
-- Avant ajouts J09 sur `main` : backend `118/118` (`mvnw -B clean verify`), frontend `build/typecheck/lint` OK + `30/30` Vitest.
-- Tests unitaires parseur d'import (`ImportFileParserTest`) : `4/4` compilés et exécutés OK (`IMP-01`, `IMP-02`, `IMP-12`, `IMP-13`).
-- Tests d'intégration J09 (`ImportationIntegrationTest`, `P0SecurityAndAccountTest`, `P0BusinessRulesTest`, `P0PressoirAndDashboardTest`) : compilés avec succès ; **exécution bloquée** par saturation disque de `C:` (`0,04 Go` libres) empêchant le démarrage de MongoDB (`WiredTiger: No space left on device`) et de Docker Desktop.
+- Backend (`.\mvnw.cmd -B clean verify -DforkCount=0`) : **147/147 tests réussis** (0 échec, 0 erreur, 0 ignoré) — incluant les 118 tests existants et les 29 tests J09 (`ImportFileParserTest`, `ImportationIntegrationTest`, `P0SecurityAndAccountTest`, `P0BusinessRulesTest`, `P0PressoirAndDashboardTest`).
+- Frontend (`npm run build && npm run typecheck && npm run lint && npm test`) : OK (**30/30** Vitest).
+- Docker Compose (`docker compose up -d --build` + `docker compose ps`) : 3 services `healthy` (`oliveconnect-mongodb`, `oliveconnect-backend`, `oliveconnect-nginx`).
+- Smoke test (`deployment/scripts/smoke-test.sh`) : **11 OK / 0 KO** (`GET /`, `GET /collectes` SPA, `GET /api/health` UP + MongoDB UP, 401 sans jeton, login, 403 admin avec rôle agriculteur, vergers/recoltes/dashboard 200).
+- Import/réimport idempotent (`POST /api/admin/imports`) : `varietes` `4 → 6` au premier import (`SUCCES`), puis `DOUBLON_IGNORE` au réimport (`varietes` inchangé à `6`).
+- Sauvegarde & restauration (`backup.sh` + `verify-restore.sh`) : archive `6405 octets`, **60/60 documents** restaurés et vérifiés collection par collection (15/15 `OK`), base temporaire supprimée.
+- Disponibilité (`healthcheck.sh`) : `UP (HTTP 200) | 100.00% (1/1)`.
 Fichiers modifiés :
 - Résilience & métier : `HealthController.java`, `GlobalExceptionHandler.java`, `VergerService.java`, `UserService.java`, `MongoIndexConfig.java`
 - Module d'importation : `backend/src/main/java/com/oliveconnect/importation/**`, `database/import-samples/**`
@@ -82,14 +86,11 @@ Collections et index modifiés :
 - `meteo` (`idx_meteo_zone_horodatage_unique` sur `(zone, horodatage)`)
 - `scheduler_locks` réutilisé pour le verrou distribué `import-job`
 Parcours utilisateur validés :
-- Vérification `/api/health` sur JAR local + suite `main` (`118/118` backend, `30/30` Vitest) avant ajout Docker/tests P0.
-- Parcours complet Docker Compose (`smoke-test.sh`, import/réimport live, `backup.sh` + `verify-restore.sh`) **non exécuté** faute d'espace disque sur `C:`.
+- Pile complète Docker Compose + Nginx port 80 : `smoke-test.sh` (`11/11 OK`), import/réimport idempotent admin (`SUCCES` → `DOUBLON_IGNORE`), `backup.sh` + `verify-restore.sh` (`15/15` collections `OK`).
 Blocages :
-- Disque `C:` saturé (`0,04 Go` libres) : bloque Docker Desktop, `mongod.exe` et le fichier de pagination JVM.
 - `gh` CLI non installée : PR/issue à créer sur l'interface web GitHub.
 Risques :
-- Les nouvelles suites d'intégration J09 (`ImportationIntegrationTest`, `P0SecurityAndAccountTest`, `P0BusinessRulesTest`, `P0PressoirAndDashboardTest`) compilent mais n'ont pas encore été exécutées contre une instance MongoDB active.
-- La pile `docker-compose.yml` et les scripts `backup.sh`/`verify-restore.sh`/`smoke-test.sh` n'ont pas encore été exécutés en réel.
+- Aucun blocage technique restant en local ; en production, penser à définir des secrets forts dans `.env` et `SEED_ENABLED=false`.
 Instructions de reprise :
 - **Limites de production** : MongoDB standalone (pas de replica set / `--oplog`), HTTP port 80 sans TLS activé (Certbot documenté dans `docs/DEPLOYMENT.md`), pas de notification e-mail/SMS en cas d'échecs répétés d'import (logs `ERROR` uniquement).
 - **Secrets à définir** dans `.env` (jamais commité, voir `.env.example`) : `MONGO_INITDB_ROOT_USERNAME`, `MONGO_INITDB_ROOT_PASSWORD`, `JWT_SECRET`, `SEED_DEFAULT_PASSWORD`.

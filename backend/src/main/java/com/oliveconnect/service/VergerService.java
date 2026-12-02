@@ -142,6 +142,13 @@ public class VergerService {
         validateSurface(request.getSurfaceHa());
         validateCoordinates(request.getLatitude(), request.getLongitude());
 
+        // VER-12 : blocage de modification de surface si récolte active sur le verger
+        if (verger.getSurfaceHa() != null
+                && Math.abs(request.getSurfaceHa() - verger.getSurfaceHa()) > 1e-6
+                && vergerUsageChecker.isInUse(id)) {
+            throw new BusinessConflictException("Impossible de modifier la surface du verger : une récolte active y est rattachée.");
+        }
+
         // VER-07 : la surface du verger ne peut pas être inférieure à la somme de ses parcelles actives
         double totalParcelles = computeTotalParcellesSurface(id);
         if (request.getSurfaceHa() < totalParcelles) {
@@ -253,6 +260,14 @@ public class VergerService {
 
         if (request.getSurfaceHa() == null || request.getSurfaceHa() <= 0) {
             throw new ValidationException("La surface de la parcelle doit être strictement positive.");
+        }
+
+        // VER-12 : blocage de modification de surface ou variété si récolte active sur le verger
+        boolean surfaceModifiee = parcelle.getSurfaceHa() != null
+                && Math.abs(request.getSurfaceHa() - parcelle.getSurfaceHa()) > 1e-6;
+        boolean varieteModifiee = !variete.getId().equals(parcelle.getVarieteId());
+        if ((surfaceModifiee || varieteModifiee) && vergerUsageChecker.isInUse(vergerId)) {
+            throw new BusinessConflictException("Impossible de modifier la surface ou la variété de la parcelle : une récolte active est rattachée au verger.");
         }
 
         // VER-07 : somme des surfaces des autres parcelles actives + nouvelle surface <= surface du verger

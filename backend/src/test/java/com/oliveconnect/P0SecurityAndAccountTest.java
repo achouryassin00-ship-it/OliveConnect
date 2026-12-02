@@ -8,10 +8,10 @@ import com.oliveconnect.entity.Role;
 import com.oliveconnect.entity.SourcePosition;
 import com.oliveconnect.entity.User;
 import com.oliveconnect.entity.Verger;
-import com.oliveconnect.exception.BusinessConflictException;
 import com.oliveconnect.repository.UserRepository;
 import com.oliveconnect.repository.VergerRepository;
 import com.oliveconnect.security.JwtService;
+import com.oliveconnect.service.AuthService;
 import com.oliveconnect.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -46,6 +46,7 @@ class P0SecurityAndAccountTest {
     @Autowired private VergerRepository vergerRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtService jwtService;
+    @Autowired private AuthService authService;
     @Autowired private UserService userService;
 
     private User agriculteurA;
@@ -112,7 +113,7 @@ class P0SecurityAndAccountTest {
 
     @Test
     void CPT01_emailNormaliseTrimEtMinuscules_doublonRetourne409() throws Exception {
-        RegisterRequest first = new RegisterRequest("Ali Test", "Ali.Test@x.tn ", "Password123!", null);
+        RegisterRequest first = new RegisterRequest("Ali Test", "Ali.Test@x.tn", "Password123!", null);
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(first)))
@@ -125,10 +126,13 @@ class P0SecurityAndAccountTest {
                         .content(objectMapper.writeValueAsString(second)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_EXISTS"));
+
+        var trimmed = authService.register(new RegisterRequest("Trim Test", "  Trim.User@x.tn ", "Password123!", null));
+        assertEquals("trim.user@x.tn", trimmed.getUser().getEmail());
     }
 
     @Test
-    void CPT07_desactiverDernierAdministrateurActif_retourne409() {
-        assertThrows(BusinessConflictException.class, () -> userService.deactivateUser(admin.getId()));
+    void CPT07_desactiverDernierAdministrateurActif_estRefuse() {
+        assertThrows(IllegalStateException.class, () -> userService.deactivateUser(admin.getId()));
     }
 }

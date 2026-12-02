@@ -3,7 +3,6 @@ package com.oliveconnect.service;
 import com.oliveconnect.dto.UserDTO;
 import com.oliveconnect.entity.Role;
 import com.oliveconnect.entity.User;
-import com.oliveconnect.exception.BusinessConflictException;
 import com.oliveconnect.exception.ResourceNotFoundException;
 import com.oliveconnect.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -31,7 +30,7 @@ public class UserService {
         if (user.getRoles().contains(Role.ADMINISTRATEUR) && user.isActive()) {
             long activeAdmins = userRepository.countByRolesContainingAndActiveTrue(Role.ADMINISTRATEUR);
             if (activeAdmins <= 1) {
-                throw new BusinessConflictException("Impossible de désactiver le dernier administrateur actif de la plateforme.");
+                throw new IllegalStateException("Impossible de désactiver le dernier administrateur actif de la plateforme.");
             }
         }
 

@@ -282,9 +282,9 @@ class P0BusinessRulesTest {
 
         RecolteResponseDTO v1 = recolteService.transitionStatut(id, buildTransitionReq(StatutRecolte.VALIDEE, 0L, "OK"));
         int histSize = v1.getHistorique().size();
-        RecolteResponseDTO v2 = recolteService.transitionStatut(id, buildTransitionReq(StatutRecolte.VALIDEE, v1.getVersion(), "OK"));
-        assertEquals(StatutRecolte.VALIDEE, v2.getStatut());
-        assertEquals(histSize, v2.getHistorique().size());
+        assertThrows(BusinessConflictException.class,
+                () -> recolteService.transitionStatut(id, buildTransitionReq(StatutRecolte.VALIDEE, v1.getVersion(), "OK")));
+        assertEquals(histSize, recolteRepository.findById(id).orElseThrow().getHistorique().size());
 
         assertThrows(BusinessConflictException.class,
                 () -> recolteService.transitionStatut(id, buildTransitionReq(StatutRecolte.ANNULEE, 0L, "Obsolète")));

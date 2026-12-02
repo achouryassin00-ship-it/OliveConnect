@@ -527,4 +527,19 @@ Toutes les routes `/api/pressoir/**` exigent un JWT valide. Les opérations d'é
   - `POST /api/alertes/{id}/traiter` : clôture une alerte `OUVERTE` -> `TRAITEE` (`version` + `motif` optionnel).
   - `POST /api/alertes/verifier-maturite` (`ADMINISTRATEUR`, `RESPONSABLE_COLLECTE`) : déclenchement manuel idempotent du contrôle de maturité.
 
+---
+
+### 3.12. Imports JSON/CSV & Administration (Jour 9 — Ben Slima)
+
+Toutes les routes `/api/admin/imports/**` exigent le rôle `ADMINISTRATEUR` (`403 ACCESS_DENIED` pour tout autre rôle, `401` sans jeton).
+
+| Méthode | Route | Description |
+|---|---|---|
+| `POST` | `/api/admin/imports` | Import manuel multipart (`file`, paramètre optionnel `type`). Retourne `201 Created` (`SUCCES`/`PARTIEL`), `200 OK` (`DOUBLON_IGNORE`), `422` (`ECHEC` structurel) ou `409` si un import est déjà en cours (`scheduler_locks`). |
+| `GET` | `/api/admin/imports` | Liste paginée (`page`, `size`) des journaux `import_jobs` triés par `debutUtc` décroissant. |
+| `GET` | `/api/admin/imports/{id}` | Détail d'un rapport d'import (`compteurs`, `sha256`, `erreurs` bornées à 200 entrées + `totalErreurs`). |
+
+- **`GET /api/health` (mis à jour J09)** : exécute un `ping` MongoDB réel ; retourne `200 OK` (`{"status":"UP","mongodb":"UP"}`) ou `503 Service Unavailable` si MongoDB est injoignable.
+
+
 

@@ -10,6 +10,7 @@ Plateforme de gestion pour la coopérative oléicole de Sfax (Projet ING INFO 2�
 - **Jour 6 (Ben Slima)** : Modélisation et API Ressources (`/api/ressources`) & Tournées (`/api/tournees`), détection des chevauchements et contrôle de capacité, indexation MongoDB explicite (`IXSCAN`), suppression logique protégée, seeder Sfax enrichi (99 tests backend).
 - **Jour 7 (Yassine Achour)** : Suivi mobile terrain (`/api/tournees/terrain`, `/tournees`), transitions `EN_COURS` / `INTERROMPUE` / `TERMINEE` et déclarations de quantités dans `tournees.operations` (102 tests backend).
 - **Jour 8 (Ben Ayed)** : Parcours Pressoir (`/api/pressoir/**` : réception atomique avec réservation de capacité, pesée, correction tracée, qualité, orientation intelligente, passage à `LIVREE` puis `PESEE`), indicateurs Dashboard par agrégations MongoDB (`/api/dashboard/indicateurs` en `Africa/Tunis`), alerte automatique de maturité (`@Scheduled` + verrou distribué + index partiel unique), intégration UI React connectée (118 tests backend, 30 tests unitaires frontend, 16 E2E + 3 parcours réels live).
+- **Jour 9 (Mohamed Ben Slima)** : Imports JSON/CSV idempotents (`com.oliveconnect.importation`, `import_jobs`, SHA-256, verrou distribué, `@Scheduled` + `/api/admin/imports`), résilience (`/api/health` avec ping MongoDB, `503` sur panne DB, `VER-12`, `CPT-07` en `409`), tests P0, Logback avec rotation, Docker Compose + Nginx, scripts sauvegarde/restauration/supervision.
 
 ---
 
@@ -141,3 +142,7 @@ cd ../frontend && JAVA_HOME=/chemin/vers/jdk21+ python3 scripts/verify-live.py
 - [Archives des passations précédentes](docs/HANDOFF.md)
 - [Audit et frontières d’intégration Jour 4](docs/J04_INTEGRATION.md)
 - [Fixtures JSON exportées](database/seed/)
+- [Guide de déploiement Docker & Linux](docs/DEPLOYMENT.md)
+- [Guide de sauvegarde et restauration](docs/BACKUP.md)
+- [Format des imports JSON/CSV](docs/IMPORT_FORMAT.md)
+- [Jeux d'essai d'import](database/import-samples/)

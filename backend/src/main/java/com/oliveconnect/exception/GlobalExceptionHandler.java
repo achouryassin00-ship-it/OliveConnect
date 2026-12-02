@@ -1,9 +1,11 @@
 package com.oliveconnect.exception;
 
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import com.mongodb.MongoException;
 import com.oliveconnect.dto.ErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -131,6 +133,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex) {
         ErrorResponse response = new ErrorResponse("RESOURCE_NOT_FOUND", ex.getMessage());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    }
+
+    @ExceptionHandler({DataAccessResourceFailureException.class, MongoException.class})
+    public ResponseEntity<ErrorResponse> handleDatabaseUnavailable(Exception ex) {
+        log.error("Base de données MongoDB indisponible: {}", ex.getMessage());
+        ErrorResponse response = new ErrorResponse("DATABASE_UNAVAILABLE", "Service de base de données momentanément indisponible.");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(response);
     }
 
     @ExceptionHandler(Exception.class)

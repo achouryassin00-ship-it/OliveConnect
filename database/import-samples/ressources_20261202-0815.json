@@ -1,0 +1,17 @@
+[
+  {
+    "code": "TR-IMP-01",
+    "type": "TRACTEUR",
+    "libelle": "Tracteur Massey Import 01",
+    "statut": "DISPONIBLE",
+    "actif": true
+  },
+  {
+    "code": "BN-IMP-01",
+    "type": "BENNE",
+    "libelle": "Benne 4T Import 01",
+    "statut": "DISPONIBLE",
+    "capaciteKg": 4000.0,
+    "actif": true
+  }
+]

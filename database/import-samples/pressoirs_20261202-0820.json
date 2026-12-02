@@ -1,0 +1,12 @@
+[
+  {
+    "code": "PRS-IMP-01",
+    "nom": "Pressoir Coopératif Sfax Sud",
+    "commune": "Thyna",
+    "longitude": 10.695,
+    "latitude": 34.675,
+    "capaciteTotaleKg": 45000.0,
+    "statut": "OUVERT",
+    "actif": true
+  }
+]

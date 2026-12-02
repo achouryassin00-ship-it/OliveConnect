@@ -1,0 +1,9 @@
+[
+  {
+    "vergerCode": "VRG-IMP-001",
+    "parcelleNom": "Parcelle Import Nord",
+    "horodatage": "2026-12-02T09:00:00Z",
+    "indiceMaturite": 1.45,
+    "source": "CAPTEUR_SFX_01"
+  }
+]

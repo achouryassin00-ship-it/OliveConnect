@@ -1,0 +1,2 @@
+code,nom,proprietaireEmail,commune,longitude,latitude,precisionGpsMetres,sourcePosition,surfaceHa,nombreArbres,anneePlantation,actif
+VRG-IMP-001,Verger Import El Hencha,ali.benmbarek@sfax.tn,El Hencha,10.742,35.132,4.2,AUTO,12.5,210,2012,true

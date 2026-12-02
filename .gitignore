@@ -7,6 +7,10 @@ coverage/
 .env.*
 !.env.example
 *.log
+backups/
+logs/
+imports/
+*.archive.gz
 .tools/
 tmp/
 test-results/

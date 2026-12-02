@@ -40,6 +40,13 @@ oliveconnect:
       cron: ${ALERTE_MATURITE_CRON:0 */15 * * * *}
       cooldown-heures: ${ALERTE_MATURITE_COOLDOWN_HEURES:24}
       lock-ttl-secondes: ${ALERTE_MATURITE_LOCK_TTL_SECONDES:120}
+  import:
+    enabled: ${IMPORT_ENABLED:true}
+    inbox-dir: ${IMPORT_INBOX_DIR:./imports/inbox}
+    cron: ${IMPORT_CRON:0 */5 * * * *}
+    lock-ttl-secondes: ${IMPORT_LOCK_TTL_SECONDES:300}
+    max-erreurs-rapport: ${IMPORT_MAX_ERREURS_RAPPORT:200}
+    batch-size: ${IMPORT_BATCH_SIZE:500}
 
 jwt:
   secret: ${JWT_SECRET:oliveconnect-secure-jwt-secret-key-sfax-2026-super-safe-minimum-256-bits}

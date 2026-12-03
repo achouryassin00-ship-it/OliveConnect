@@ -22,6 +22,11 @@ import {
 import { number } from "../lib/format";
 
 export function Dashboard() {
+  const {session} = useAuth();
+  return <DashboardContent key={session?.token ?? "guest"}/>;
+}
+
+function DashboardContent() {
   const { session, expire } = useAuth();
   const [liveStats, setLiveStats] = useState<DashboardIndicateursDTO | null>(null);
   const [liveAlerts, setLiveAlerts] = useState<AlerteDTO[]>([]);
@@ -73,7 +78,9 @@ export function Dashboard() {
   }
 
   if (apiEnabled && session?.token) {
-    const daily = liveStats?.volumesJournaliers ?? [];
+    if (liveError) return <p className="form-error" role="alert">{liveError}</p>;
+    if (!liveStats) return <p role="status">Chargement des indicateurs de campagne…</p>;
+    const daily = liveStats.volumesJournaliers;
     const maxDayKg = Math.max(1000, ...daily.map((d) => d.poidsNetKg));
     const metrics = [
       [
@@ -120,11 +127,7 @@ export function Dashboard() {
             </span>
           }
         />
-        {liveError && (
-          <p className="form-error" role="alert">
-            {liveError}
-          </p>
-        )}
+
         <div className="metrics">
           {metrics.map(([title, value, detail, Icon]) => (
             <section className="metric" key={title}>

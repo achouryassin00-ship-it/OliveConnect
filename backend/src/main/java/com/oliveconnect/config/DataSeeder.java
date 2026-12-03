@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.Set;
 
 @Component
+@org.springframework.context.annotation.Profile("(dev | test) & !prod")
 public class DataSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);

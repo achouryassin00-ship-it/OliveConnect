@@ -1,3 +1,13 @@
+# Livraison J10 — Yassine Achour
+
+Branche locale `feat/j10-final-integration` issue de `aad30cf` après intégration des neuf PR. Les sections J08 et J09 ci-dessous conservent la passation historique.
+
+La démo personnelle démarre avec `python deployment/scripts/demo-local.py` après préparation du jar, du JDK et des dépendances frontend. Connexion sur http://127.0.0.1:5176/connexion. Les six rôles ont été authentifiés. J10 relie l’inscription, les vergers, l’approbation et la planification aux API. Le parcours complet dans Edge relit les données écrites en MongoDB. Le proxy Nginx suit également les changements d’adresse du backend après redémarrage.
+
+147 tests Maven, 30 tests Vitest, 16 scénarios navigateur et 3 parcours réels réussis. Trois services Docker sains, 11 contrôles smoke réussis et 60 documents restaurés. Les écrans Carte, Administration, Ressources et Statistiques avancées présentent encore des maquettes. Les affectations et la vue générale sont connectées.
+
+[Guide et comptes](docs/TESTING_GUIDE.md) · [Audit final et limites](docs/FINAL_STATUS.md) · [Résumé de PR](docs/PR_J10.md)
+
 # Passation — Jour 8 vers Jour 9
 
 - **Auteur sortant (Jour 8)** : Ben Ayed (Pressoir, Pesée, Qualité, Indicateurs MongoDB & Alerte de maturité).

@@ -1,4 +1,20 @@
-# Architecture — fondation J01 et intégration J04
+# Architecture OliveConnect
+
+## Parcours intégré J10
+
+En local, le navigateur adresse Vite qui relaie `/api` à Spring Boot. En Compose, Nginx sert les fichiers React et résout le nom du service backend via le DNS Docker. Spring Security vérifie le JWT et les rôles. Les services métier utilisent Spring Data MongoDB, les versions de documents et les index définis dans MongoIndexConfig.
+
+| Objet métier | Collection et relation | Contrat et responsabilité serveur |
+| --- | --- | --- |
+| Verger → demande | recoltes.vergerId référence vergers | /vergers et /recoltes contrôlent propriété et données saisies |
+| Tournée → équipe et demandes | tournees conserve chefEquipeId, identifiants de ressources et recolteIds | /tournees vérifie affectations, capacité, créneaux et planification |
+| Opération terrain | événements embarqués dans tournees.operations | /tournees/{id}/terrain vérifie chef et version avant écriture |
+| Réception → pesée | receptions relie tournée et récoltes, pesees référence réception et récolte | /pressoir conserve poids initial, corrections et qualité |
+| Indicateur et alerte | agrégations à la lecture, alertes persistées | /dashboard/indicateurs et /alertes alimentent les pages connectées |
+
+Les pages de coordination utilisent les DTO publiés, la session en mémoire et le client HTTP commun. Le lanceur crée un secret JWT local par démarrage. Les écrans de démonstration sont signalés dans le layout. Le fonctionnement de chaque module est détaillé dans [l’audit final](FINAL_STATUS.md).
+
+## Archives de conception J01 et J04
 
 ## Évolution Jour 4
 

@@ -45,7 +45,7 @@ export function Layout() {
         .join("")
         .toUpperCase()
     : "YA";
-  const connectedScreen = apiEnabled && /^\/(collectes|tournees|pressoir|alertes|dashboard)(\/|$)/.test(pathname);
+  const connectedScreen = apiEnabled && /^\/(vergers|planification|collectes|tournees|pressoir|alertes|dashboard)(\/|$)/.test(pathname);
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main">
@@ -75,6 +75,7 @@ export function Layout() {
         >
           <p className="nav-label">ESPACE COOPÉRATIVE</p>
           <nav aria-label="Navigation principale">
+            {apiEnabled && session?.user.roles.some(r => ["RESPONSABLE_COLLECTE","RESPONSABLE_LOGISTIQUE","ADMINISTRATEUR"].includes(r)) && <NavLink to="/planification" onClick={()=>setOpen(false)}><Route size={19}/>Planification</NavLink>}
             {navigation.map(([path, label, Icon]) => (
               <NavLink
                 key={path}
@@ -83,7 +84,7 @@ export function Layout() {
               >
                 <Icon size={19} />
                 {label}
-                {path === "alertes" && (
+                {!apiEnabled && path === "alertes" && (
                   <span className="nav-count" aria-hidden="true">
                     7
                   </span>

@@ -14,5 +14,7 @@ public interface UserRepository extends MongoRepository<User, String> {
 
     boolean existsByEmail(String email);
 
+    java.util.List<User> findByRolesContainingAndActiveTrueOrderByName(Role role);
+
     long countByRolesContainingAndActiveTrue(Role role);
 }

@@ -7,6 +7,8 @@ import { AuthPage } from "./pages/Auth";
 import { HelpPage } from "./pages/Help";
 import { HarvestPage } from "./features/harvests/HarvestPage";
 import { FieldPage } from "./features/terrain/FieldPage";
+import { Planning } from "./features/coordination/Planning";
+import { Orchards } from "./features/coordination/Orchards";
 import { PressoirPage } from "./features/pressoir/PressoirPage";
 import { AlertsPage } from "./features/alertes/AlertsPage";
 import { apiEnabled } from "./api/config";
@@ -44,19 +46,20 @@ export function App() {
             apiEnabled ? <AlertsPage /> : <ModulePage module="alertes" />
           }
         />
-        {[
-          "vergers",
-          "ressources",
-          "carte",
-          "statistiques",
-          "administration",
-        ].map((module) => (
-          <Route
-            key={module}
-            path={module}
-            element={<ModulePage key={module} module={module} />}
-          />
-        ))}
+        {apiEnabled && <Route path="planification" element={<Planning />} />}
+        <Route
+          path="vergers"
+          element={apiEnabled ? <Orchards /> : <ModulePage module="vergers" />}
+        />
+        {["ressources", "carte", "statistiques", "administration"].map(
+          (module) => (
+            <Route
+              key={module}
+              path={module}
+              element={<ModulePage key={module} module={module} />}
+            />
+          ),
+        )}
         <Route path="aide" element={<HelpPage />} />
         <Route
           path="*"

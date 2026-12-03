@@ -395,6 +395,10 @@ Calendrier des créneaux actifs (`BROUILLON`, `PLANIFIEE`, `EN_COURS`) d'une res
 
 ### 3.7. Tournées de Collecte (Jour 6 — Ben Slima)
 
+#### `GET /api/tournees/chefs` (J10)
+
+Renvoie un tableau de chefs actifs, triés par nom, sous la forme `[{"id":"…","nom":"…"}]`. Accès accordé aux rôles RESPONSABLE_COLLECTE, RESPONSABLE_LOGISTIQUE et ADMINISTRATEUR pour préparer une affectation. Un compte agriculteur reçoit 403.
+
 #### `POST /api/tournees`
 Création d'une tournée au statut initial `BROUILLON`.
 - **Accès** : `RESPONSABLE_COLLECTE`, `RESPONSABLE_LOGISTIQUE`, `ADMINISTRATEUR`.

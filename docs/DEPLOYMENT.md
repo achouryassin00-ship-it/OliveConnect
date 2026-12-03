@@ -92,7 +92,7 @@ Accès : `http://localhost/` (frontend) et `http://localhost/api/health` (santé
 
 - **Rôles** : `AGRICULTEUR`, `RESPONSABLE_COLLECTE`, `CHEF_EQUIPE`, `RESPONSABLE_LOGISTIQUE`, `RESPONSABLE_PRESSOIR`, `ADMINISTRATEUR`.
 - **Inscription publique (`POST /api/auth/register`)** : force le rôle `AGRICULTEUR` (`403` si rôle privilégié demandé).
-- **Premier administrateur** : créé via le seeder initial (`SEED_ENABLED=true` au premier boot, avec un `SEED_DEFAULT_PASSWORD` fort, puis repasser `SEED_ENABLED=false` et redémarrer) ou par insertion MongoDB avec mot de passe haché BCrypt.
+- **Premier administrateur** · En production, provisionner un compte avec un hachage BCrypt via la procédure d’administration MongoDB. Le seeder de démonstration est réservé aux profils dev et test et exclut le profil prod.
 - **Protection dernier admin (`CPT-07`)** : la désactivation du dernier `ADMINISTRATEUR` actif renvoie HTTP `409`.
 
 ---

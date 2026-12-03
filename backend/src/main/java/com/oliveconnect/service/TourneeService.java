@@ -120,6 +120,12 @@ public class TourneeService {
         return TourneeResponseDTO.fromEntity(tournee, computeCapaciteBennes(tournee.getBenneIds()));
     }
 
+    public record ChoixChef(String id, String nom) {}
+    public java.util.List<ChoixChef> chefsDisponibles() {
+        return userRepository.findByRolesContainingAndActiveTrueOrderByName(com.oliveconnect.entity.Role.CHEF_EQUIPE)
+                .stream().map(u -> new ChoixChef(u.getId(), u.getName())).toList();
+    }
+
     public TourneeResponseDTO createTournee(TourneeRequestDTO request) {
         String cleanCode = request.getCode().trim().toUpperCase(Locale.ROOT);
         if (tourneeRepository.existsByCode(cleanCode)) {

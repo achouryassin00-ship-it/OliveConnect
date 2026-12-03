@@ -1,5 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Sprout, LockKeyhole } from "lucide-react";
+import { RegisterForm } from "../components/RegisterForm";
+import { apiEnabled } from "../api/config";
 import { LoginForm } from "../components/LoginForm";
 export function AuthPage({ register = false }: { register?: boolean }) {
   const navigate = useNavigate();
@@ -23,7 +25,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           </p>
           <Sprout className="auth-sprout" strokeWidth={0.8} />
         </div>
-        <small>Campagne 2026–2027 · Prototype Jour 1</small>
+        <small>Coopérative de Sfax · Campagne 2026–2027</small>
       </section>
       <section className="auth-form">
         <div>
@@ -48,10 +50,20 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                     ? "/pressoir"
                     : user.roles.includes("CHEF_EQUIPE")
                       ? "/tournees"
-                      : "/collectes",
+                      : user.roles.some((r) =>
+                            [
+                              "RESPONSABLE_COLLECTE",
+                              "RESPONSABLE_LOGISTIQUE",
+                              "ADMINISTRATEUR",
+                            ].includes(r),
+                          )
+                        ? "/planification"
+                        : "/collectes",
                 )
               }
             />
+          ) : apiEnabled ? (
+            <RegisterForm />
           ) : (
             <>
               <div className="module-note">
@@ -93,7 +105,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             </>
           )}
           <Link className="button" to="/dashboard">
-            Explorer la démonstration
+            {apiEnabled ? "Vue générale" : "Explorer la démonstration"}
           </Link>
           <p>
             {register ? "Déjà adhérent ?" : "Pas encore adhérent ?"}{" "}

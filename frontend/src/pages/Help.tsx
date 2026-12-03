@@ -1,6 +1,36 @@
 import { Link } from "react-router-dom";
 import { PageHeading, Panel } from "../components/ui";
+import { apiEnabled } from "../api/config";
 export function HelpPage() {
+  if (apiEnabled)
+    return (
+      <Panel title="Tester le parcours coopérative">
+        <ol className="help-steps">
+          <li>
+            L’agriculteur consulte ses <Link to="/vergers">vergers</Link> puis
+            dépose une <Link to="/collectes">demande de collecte</Link>.
+          </li>
+          <li>
+            Le responsable collecte approuve la demande dans{" "}
+            <Link to="/planification">Planification</Link>, affecte les
+            ressources puis confirme le brouillon.
+          </li>
+          <li>
+            Le chef ouvre ses <Link to="/tournees">tournées</Link>, démarre la
+            tournée, saisit le total par récolte puis la clôture.
+          </li>
+          <li>
+            Le responsable <Link to="/pressoir">pressoir</Link> réceptionne et
+            pèse le lot. La <Link to="/dashboard">vue générale</Link> présente
+            les volumes mesurés.
+          </li>
+        </ol>
+        <p>
+          Changez de compte entre les étapes. Une actualisation demande une
+          nouvelle connexion.
+        </p>
+      </Panel>
+    );
   return (
     <>
       <PageHeading

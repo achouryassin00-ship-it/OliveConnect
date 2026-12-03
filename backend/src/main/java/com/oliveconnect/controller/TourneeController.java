@@ -25,6 +25,12 @@ public class TourneeController {
         this.tourneeService = tourneeService;
     }
 
+    @GetMapping("/chefs")
+    @PreAuthorize("hasAnyRole('RESPONSABLE_COLLECTE', 'RESPONSABLE_LOGISTIQUE', 'ADMINISTRATEUR')")
+    public java.util.List<TourneeService.ChoixChef> chefs() {
+        return tourneeService.chefsDisponibles();
+    }
+
     @PostMapping
     @PreAuthorize("hasAnyRole('RESPONSABLE_COLLECTE', 'RESPONSABLE_LOGISTIQUE', 'ADMINISTRATEUR')")
     public ResponseEntity<TourneeResponseDTO> createTournee(@Valid @RequestBody TourneeRequestDTO request) {

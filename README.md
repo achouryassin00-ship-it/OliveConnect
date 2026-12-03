@@ -1,5 +1,16 @@
 # OliveConnect
 
+## Démonstration connectée J10
+
+Sur ce poste préparé, depuis la racine du dépôt :
+
+```powershell
+$env:JAVA_HOME='C:\Program Files\Eclipse Adoptium\jdk-25.0.1.8-hotspot'
+python deployment/scripts/demo-local.py
+```
+
+Ouvrir [OliveConnect en local](http://127.0.0.1:5176/connexion). Le lanceur utilise le service MongoDB local, une base de démonstration dédiée et l’API sur le port 8086. Le [guide de test](docs/TESTING_GUIDE.md) décrit la première installation, les six comptes et le scénario complet. Consulter le [tableau d’audit et les résultats vérifiés](docs/FINAL_STATUS.md) pour préparer la soutenance.
+
 Plateforme de gestion pour la coopérative oléicole de Sfax (Projet ING INFO 2ème année).
 
 - **Jour 1 (Yassine Achour)** : Socle Frontend React 19, TypeScript, Vite.
@@ -29,7 +40,7 @@ Vérifiez que le service MongoDB écoute sur `127.0.0.1:27017`.
 ```bash
 docker compose up -d
 ```
-Le conteneur démarre `mongo:7` exposé sur `127.0.0.1:27017`.
+Compose démarre MongoDB, Spring Boot et Nginx. MongoDB reste sur le réseau interne Docker. Préparer les variables requises selon [le guide de déploiement](docs/DEPLOYMENT.md).
 
 ---
 

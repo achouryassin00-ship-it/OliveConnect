@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, Link, useLocation } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { Dashboard } from "./pages/Dashboard";
@@ -12,6 +12,7 @@ import { Orchards } from "./features/coordination/Orchards";
 import { PressoirPage } from "./features/pressoir/PressoirPage";
 import { AlertsPage } from "./features/alertes/AlertsPage";
 import { apiEnabled } from "./api/config";
+const OrchardMap = lazy(() => import("./features/coordination/OrchardMap"));
 export function App() {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -51,15 +52,25 @@ export function App() {
           path="vergers"
           element={apiEnabled ? <Orchards /> : <ModulePage module="vergers" />}
         />
-        {["ressources", "carte", "statistiques", "administration"].map(
-          (module) => (
-            <Route
-              key={module}
-              path={module}
-              element={<ModulePage key={module} module={module} />}
-            />
-          ),
-        )}
+        <Route
+          path="carte"
+          element={
+            apiEnabled ? (
+              <Suspense fallback={<p role="status">Chargement de la carte…</p>}>
+                <OrchardMap />
+              </Suspense>
+            ) : (
+              <ModulePage module="carte" />
+            )
+          }
+        />
+        {["ressources", "statistiques", "administration"].map((module) => (
+          <Route
+            key={module}
+            path={module}
+            element={<ModulePage key={module} module={module} />}
+          />
+        ))}
         <Route path="aide" element={<HelpPage />} />
         <Route
           path="*"

@@ -1,10 +1,11 @@
-import type { FormEvent } from "react";
+import { lazy, Suspense, type FormEvent } from "react";
 import { useAuth } from "../../auth/context";
 import { LoginForm } from "../../components/LoginForm";
 import { Panel, PageHeading } from "../../components/ui";
 import { allPages, request } from "./requests";
 import { useWorkspace } from "./useWorkspace";
 import type { VergerDTO } from "../../types/api";
+const LocationPicker = lazy(() => import("./LocationPicker"));
 const load = (token: string, signal: AbortSignal) =>
   allPages<VergerDTO>(token, "/vergers", signal);
 export function Orchards() {
@@ -89,28 +90,11 @@ function OrchardList({ token, farmer }: { token: string; farmer: boolean }) {
                     required
                   />
                 </label>
-                <label>
-                  Latitude
-                  <input
-                    name="latitude"
-                    type="number"
-                    step="any"
-                    min="34.3"
-                    max="35.4"
-                    required
-                  />
-                </label>
-                <label>
-                  Longitude
-                  <input
-                    name="longitude"
-                    type="number"
-                    step="any"
-                    min="9.8"
-                    max="11.2"
-                    required
-                  />
-                </label>
+                <Suspense
+                  fallback={<p role="status">Chargement de la carte…</p>}
+                >
+                  <LocationPicker />
+                </Suspense>
                 <button type="submit" disabled={busy}>
                   Enregistrer le verger
                 </button>

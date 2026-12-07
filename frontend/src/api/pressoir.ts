@@ -222,10 +222,10 @@ export function pressoirRequest<T>(
 export const getDashboardIndicateurs = (token: string) =>
   pressoirRequest<DashboardIndicateursDTO>(token, "/dashboard/indicateurs");
 
-export const getAlertes = (token: string, statut = "") =>
+export const getAlertes = (token: string, statut = "", categorie = "") =>
   pressoirRequest<ApiPage<AlerteDTO>>(
     token,
-    `/alertes?size=50${statut ? `&statut=${encodeURIComponent(statut)}` : ""}`,
+    `/alertes?size=50${statut ? `&statut=${encodeURIComponent(statut)}` : ""}${categorie ? `&categorie=${encodeURIComponent(categorie)}` : ""}`,
   );
 
 export const traiterAlerteApi = (

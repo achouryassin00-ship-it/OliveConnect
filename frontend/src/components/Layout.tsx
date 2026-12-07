@@ -45,7 +45,7 @@ export function Layout() {
         .join("")
         .toUpperCase()
     : "YA";
-  const connectedScreen = apiEnabled && /^\/(vergers|carte|planification|collectes|tournees|pressoir|alertes|dashboard)(\/|$)/.test(pathname);
+  const connectedScreen = apiEnabled && /^\/(vergers|carte|planification|collectes|tournees|pressoir|alertes|administration|dashboard)(\/|$)/.test(pathname);
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main">

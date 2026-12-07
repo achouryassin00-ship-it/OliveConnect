@@ -110,14 +110,38 @@ Accès : `http://localhost/` (frontend) et `http://localhost/api/health` (santé
 
 ---
 
-## 8. HTTPS (Procédure Let's Encrypt — non activée en local)
+## 8. Raccorder un domaine .tn au VPS OVHcloud
 
-Sur serveur avec nom de domaine pointant vers l'IP :
-```bash
-sudo apt-get install -y certbot python3-certbot-nginx
-# Adapter server_name dans deployment/nginx/oliveconnect.conf puis :
-sudo certbot --nginx -d votre-domaine.tn
+1. Dans la zone DNS qui fait autorité pour le domaine, créer ou modifier l’enregistrement `A` à la racine pour le faire pointer vers l’IPv4 publique du VPS. Si un enregistrement `AAAA` existe, vérifier qu’il pointe vers une IPv6 fonctionnelle du même serveur.
+2. Sur le VPS, reprendre les prérequis de la section 4. Installer Caddy sur l’hôte suivant le [guide Ubuntu de Caddy](https://caddyserver.com/docs/install#debian-ubuntu-raspbian). Caddy utilisera les ports publics 80 et 443.
+3. Dans le fichier `.env` du projet, renseigner les secrets de la section 2 et les valeurs suivantes en remplaçant `votre-domaine.tn` par le nom acheté.
+
+```dotenv
+FRONTEND_BIND=127.0.0.1
+FRONTEND_PORT=8081
+CORS_ALLOWED_ORIGINS=https://votre-domaine.tn
+SPRING_PROFILES_ACTIVE=prod
+SEED_ENABLED=false
 ```
+
+4. Depuis la racine du projet, lancer `docker compose up -d --build`, vérifier `docker compose ps` puis `curl -f http://127.0.0.1:8081/api/health`.
+5. Dans `/etc/caddy/Caddyfile`, configurer le domaine. Caddy obtient et renouvelle son certificat HTTPS.
+
+```caddyfile
+votre-domaine.tn {
+    reverse_proxy 127.0.0.1:8081
+}
+```
+
+6. Valider la configuration et tester l’adresse publique.
+
+```bash
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+curl -f https://votre-domaine.tn/api/health
+```
+
+7. Provisionner le premier administrateur selon la section 6. Vérifier sa connexion et le journal des imports sur `/administration`. Programmer une sauvegarde MongoDB et conserver une copie hors du VPS.
 
 ---
 

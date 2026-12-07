@@ -12,17 +12,24 @@ import {
 import { dateTime } from "../../lib/format";
 import "../terrain/field.css";
 
+const categories: Record<AlerteDTO["categorie"], string> = {
+  MATURITE: "Maturité",
+  ECART_POIDS: "Écart de poids",
+  CAPACITE_PRESSOIR: "Capacité du pressoir",
+};
+
 export function AlertsPage() {
   const { session, expire } = useAuth();
   const [alertes, setAlertes] = useState<AlerteDTO[]>([]);
   const [statutFilter, setStatutFilter] = useState<"" | "OUVERTE" | "TRAITEE">("");
+  const [categorie, setCategorie] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
-  const token = session?.token;
+  const token = session?.expired ? undefined : session?.token;
   const canTrigger = Boolean(
     session?.user.roles.some((r) => r === "ADMINISTRATEUR" || r === "RESPONSABLE_COLLECTE"),
   );
@@ -35,7 +42,7 @@ export function AlertsPage() {
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
-    getAlertes(token, statutFilter)
+    getAlertes(token, statutFilter, categorie)
       .then((page) => {
         if (cancelled) return;
         setAlertes(page.items);
@@ -52,7 +59,7 @@ export function AlertsPage() {
     return () => {
       cancelled = true;
     };
-  }, [token, statutFilter, reloadTick, expire]);
+  }, [token, statutFilter, categorie, reloadTick, expire]);
 
   if (!token) {
     return (
@@ -103,10 +110,14 @@ export function AlertsPage() {
     <div className="field-page">
       <PageHeading
         eyebrow="SURVEILLANCE AGRONOMIQUE"
-        title="Alertes automatiques de maturité"
-        description="Détection planifiée sur les parcelles dépassant le seuil de maturité de leur variété."
+        title="Alertes de la coopérative"
+        description="Suivez la maturité, les écarts de poids et la capacité des pressoirs."
         action={
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            <select aria-label="Filtrer par catégorie" value={categorie} onChange={(e) => { setLoading(true); setCategorie(e.target.value); }}>
+              <option value="">Toutes les catégories</option>
+              {Object.entries(categories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
             <select
               aria-label="Filtrer par statut"
               value={statutFilter}
@@ -118,7 +129,7 @@ export function AlertsPage() {
             </select>
             {canTrigger && (
               <button type="button" className="button" onClick={() => void triggerCheck()}>
-                Vérifier maintenant
+                Vérifier la maturité
               </button>
             )}
           </div>
@@ -149,13 +160,14 @@ export function AlertsPage() {
               <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
                 <strong>{a.titre}</strong>
                 <div style={{ display: "flex", gap: "0.4rem" }}>
+                  <Badge>{categories[a.categorie]}</Badge>
                   <Badge tone={a.severite === "URGENTE" ? "red" : "amber"}>{a.severite}</Badge>
                   <Badge tone={a.statut === "OUVERTE" ? "amber" : "green"}>{a.statut}</Badge>
                 </div>
               </div>
               <p>{a.message}</p>
               <small className="muted">
-                {a.vergerNom} · {a.parcelleNom} ({a.varieteCode}) · Détectée le {dateTime(a.horodatageDetection)}
+                {[a.vergerNom, a.parcelleNom, a.varieteCode].filter(Boolean).join(" · ")} {a.vergerNom && "· "}Détectée le {dateTime(a.horodatageDetection)}
               </small>
               {a.statut === "OUVERTE" && (
                 <button

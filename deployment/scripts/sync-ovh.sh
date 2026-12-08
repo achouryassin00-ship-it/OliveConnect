@@ -30,7 +30,7 @@ echo "Opening SSH session to ${VPS_HOST} ..."
 ssh -fN -o ControlMaster=yes -o ControlPersist=5m "${SSH_OPTS[@]}" "$VPS_HOST"
 
 RSYNC_SSH="ssh -o ControlMaster=no -o ControlPath=${CTRL_SOCK}"
-RSYNC_OPTS=(-az --delete --itemize-changes -e "$RSYNC_SSH")
+RSYNC_OPTS=(-az --delete --inplace --itemize-changes -e "$RSYNC_SSH")
 
 echo "Syncing deployment/, docs/, and docker-compose.yml to ${VPS_HOST}:${REMOTE_DIR} ..."
 rsync "${RSYNC_OPTS[@]}" "${REPO_ROOT}/deployment/" "${VPS_HOST}:${REMOTE_DIR}/deployment/"
@@ -62,8 +62,8 @@ sudo nginx -t
 sudo systemctl reload nginx
 
 if sudo docker ps --format '{{.Names}}' | grep -qx 'oliveovh-frontend-1'; then
+    sudo docker compose up -d --no-build --no-deps --force-recreate frontend
     sudo docker compose exec -T frontend nginx -t
-    sudo docker compose exec -T frontend nginx -s reload
 fi
 EOF
 

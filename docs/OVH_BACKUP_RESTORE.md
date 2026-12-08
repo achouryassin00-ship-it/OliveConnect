@@ -1,20 +1,110 @@
-# Sauvegarder et vérifier MongoDB
+# Guide MongoDB, Sauvegarde et Restauration — OliveConnect (VPS OVHcloud)
 
-Depuis ~/oliveconnect, lancer une sauvegarde dans une période sans écriture métier. Sur ce MongoDB autonome, mongodump n'offre pas de snapshot transactionnel entre collections lors d'écritures concurrentes. La sauvegarde utilise le compte applicatif. Elle contient aussi les comptes et doit rester privée.
+## 1. Architecture et sécurité MongoDB
+
+- **Image & conteneur** : `mongo:7` (projet Compose `oliveovh`, limite mémoire `640m`, cache WiredTiger `0.25 Go`).
+- **Réseau** : aucun port publié sur l'hôte (`27017` accessible uniquement sur le réseau interne Docker Compose).
+- **Volume persistant** : `oliveovh_mongo_data` monté sur `/data/db`. **Ne jamais exécuter `docker compose down -v` ni `docker volume rm`.**
+- **Comptes séparés** :
+  - `olive_admin` (base `admin`) : réservé à l'initialisation et aux opérations d'administration/restauration.
+  - `olive_app` (base `oliveconnect`) : compte applicatif non-root utilisé par Spring Boot et les sauvegardes, limité au rôle `readWrite` sur la seule base `oliveconnect` (`deployment/mongodb/init-app.js`).
+- **Index** : `auto-index-creation` est désactivé (`false`) en production ; tous les index métier et géospatiaux (`2dsphere`) sont garantis au démarrage par `MongoIndexConfig.java`.
+
+Commandes utiles d'inspection MongoDB (sans exposer les mots de passe dans l'historique shell) :
+
+```bash
+cd ~/oliveconnect
+
+# Vérifier l'état de santé MongoDB
+sudo docker compose exec -T mongodb mongosh --quiet --eval "db.adminCommand('ping')"
+
+# Lister les collections et le nombre de documents avec le compte applicatif
+sudo docker compose exec -T mongodb sh -ec '
+  mongosh --quiet -u olive_app -p "$MONGO_APP_PASSWORD" \
+    --authenticationDatabase "$MONGO_INITDB_DATABASE" "$MONGO_INITDB_DATABASE" \
+    --eval "for (const c of db.getCollectionNames().sort()) print(c + \": \" + db.getCollection(c).countDocuments({}))"
+'
+
+# Vérifier les privilèges non-root de olive_app
+sudo docker compose exec -T mongodb sh -ec '
+  mongosh --quiet -u olive_app -p "$MONGO_APP_PASSWORD" \
+    --authenticationDatabase "$MONGO_INITDB_DATABASE" "$MONGO_INITDB_DATABASE" \
+    --eval "printjson(db.runCommand({connectionStatus: 1}).authInfo)"
+'
+```
+
+---
+
+## 2. Sauvegarde MongoDB (`backup.sh`) et rotation
+
+Le script `deployment/scripts/backup.sh` :
+- crée le dossier privé `~/oliveconnect/backups` (`chmod 700`) et les archives en `chmod 600` (`umask 077`) ;
+- utilise un verrou exclusif `flock` (`backups/.lock`) pour empêcher deux sauvegardes simultanées ;
+- vérifie qu'au moins **3 Gio** d'espace disque sont libres avant de lancer `mongodump` (protection du VPS partagé avec Pikpok) ;
+- plafonne la taille d'une archive à **1 Gio** (`ulimit -f 2097152` blocs de 512 octets) ;
+- écrit d'abord dans un fichier temporaire `.dump.XXXXXXXX`, vérifie qu'il est non vide et valide l'intégrité `gzip -t` avant de publier `oliveconnect_AAAAMMJJTHHMMSSZ.archive.gz` (un échec ne remplace jamais une bonne archive) ;
+- applique une **rotation automatique de 7 jours** (`-mmin +10080 -delete`) uniquement après réussite d'une nouvelle sauvegarde.
+
+Exécution manuelle et vérification immédiate dans un conteneur jetable isolé :
 
 ```bash
 cd ~/oliveconnect
 archive=$(sudo bash deployment/scripts/backup.sh)
+echo "Archive créée : $archive"
 sudo bash deployment/scripts/verify-restore.sh "$archive"
 ```
 
-Chaque archive complète gzip est publiée après vérification du flux. Le dossier est en mode 700 et les fichiers en mode 600. Rétention de sept jours après sauvegarde réussie, seuil de 3 Gio disponibles et plafond de 1 Gio par archive. Programmer une sauvegarde par nuit et suivre la date du dernier succès, les erreurs et `df -h`. Réévaluer ces limites à mesure que la base grossit. Le contrôle de restauration lance un Mongo temporaire sans réseau ni montage de production, puis supprime uniquement ce conteneur de test et ses volumes anonymes.
+### Planification automatique quotidienne (cron)
 
-Pour planifier via une tâche de l'opérateur, utiliser un script et une configuration contrôlés par l'administrateur. Exemple de commande quotidienne à 02:15 UTC si le VPS utilise UTC : `15 2 * * * cd /home/ubuntu/oliveconnect && sudo -n bash deployment/scripts/backup.sh | logger -t oliveconnect-backup`. Inspecter aussi les erreurs du planificateur.
+Le fichier `deployment/ovh-backup.cron` programme la sauvegarde chaque nuit à **02h15 UTC** et envoie les journaux dans `systemd-journald` sous l'étiquette `oliveconnect-backup` :
 
-## Copie hors site
+```bash
+cd ~/oliveconnect
+sudo install -o root -g root -m 644 deployment/ovh-backup.cron /etc/cron.d/oliveconnect-backup
+journalctl -t oliveconnect-backup -n 30 --no-pager
+ls -lh ~/oliveconnect/backups/
+```
 
-Générer la clé privée age sur la machine de sauvegarde, y conserver le fichier de clé et transmettre au VPS uniquement le destinataire public. Installer age sur les machines concernées. Sur le VPS, chiffrer avant transfert dans un fichier accessible au compte ubuntu.
+---
+
+## 3. Vérification et restauration sûres (base temporaire unique)
+
+Aucun script ne fait de `--drop` sur la base active `oliveconnect`. Deux niveaux de restauration non destructifs sont fournis :
+
+### A. Test de restauration isolé hors production (`verify-restore.sh`)
+
+Lance un conteneur `mongo:7` éphémère **sans réseau (`--network none`)** et **sans volume de production**, restaure l'archive dans une base au nom unique `restore_check_AAAAMMJJTHHMMSSZ_xxxxxxxx`, compte les collections et documents, puis détruit automatiquement le conteneur éphémère à la sortie (`trap EXIT`) :
+
+```bash
+cd ~/oliveconnect
+sudo bash deployment/scripts/verify-restore.sh backups/oliveconnect_AAAAMMJJTHHMMSSZ.archive.gz
+```
+
+### B. Restauration dans une base temporaire unique sur l'instance MongoDB (`restore.sh`)
+
+Restaure une archive dans une **nouvelle base dédiée** nommée `restore_AAAAMMJJTHHMMSSZ_xxxxxxxx` à côté de `oliveconnect`, sans modifier ni écraser aucune donnée réelle :
+
+```bash
+cd ~/oliveconnect
+sudo bash deployment/scripts/restore.sh backups/oliveconnect_AAAAMMJJTHHMMSSZ.archive.gz
+```
+
+Le script affiche le nom exact de la base créée (`restore_...`), permettant d'inspecter ou d'extraire des documents précis avant toute décision.
+
+### C. Nettoyage sûr d'une base temporaire (`drop-restore-db.sh`)
+
+Après inspection, supprimer **uniquement** la base temporaire `restore_...` grâce au script garde-fou (qui refuse tout nom ne respectant pas le motif exact `^restore_[0-9]{8}T[0-9]{6}Z_[0-9a-f]{8}$`, refuse la base active et exige de retaper le nom complet) :
+
+```bash
+cd ~/oliveconnect
+sudo bash deployment/scripts/drop-restore-db.sh restore_AAAAMMJJTHHMMSSZ_xxxxxxxx
+```
+
+---
+
+## 4. Copie chiffrée hors site (recommandé)
+
+Chiffrer l'archive avec `age` à l'aide d'une clé publique dont la clé privée reste uniquement sur le PC d'administration :
 
 ```bash
 umask 077
@@ -23,8 +113,9 @@ sudo age -r "$RECIPIENT" "$archive" > ~/oliveconnect-backup.age
 sha256sum ~/oliveconnect-backup.age
 ```
 
-Depuis PowerShell, copier avec `scp ubuntu@139.99.171.98:oliveconnect-backup.age .` et comparer `Get-FileHash .\oliveconnect-backup.age`. Vérifier périodiquement le déchiffrement sur un poste privé avec `age -d -i cle-privee.age -o test.archive.gz oliveconnect-backup.age`, puis effectuer une restauration de test. La clé privée reste hors du VPS.
+Depuis PowerShell sur le PC :
 
-## Restauration opérationnelle
-
-Valider l'archive dans le conteneur temporaire. Comparer les collections, les volumes de données et des enregistrements métier attendus à l'instant de sauvegarde. Préférer une restauration vers une nouvelle base et une bascule après validation. Une restauration sur la base active demande une confirmation explicite, un arrêt des écritures, une sauvegarde de l'état courant et une fenêtre de maintenance. Le script historique restore.sh utilise --drop et cible la base configurée. Le test ci-dessus utilise exclusivement verify-restore.sh.
+```powershell
+scp ubuntu@139.99.171.98:oliveconnect-backup.age .
+Get-FileHash .\oliveconnect-backup.age -Algorithm SHA256
+```

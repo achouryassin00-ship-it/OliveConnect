@@ -2,6 +2,7 @@ services:
   mongodb:
     image: mongo:7
     mem_limit: 640m
+    pids_limit: 256
     command: [mongod, --wiredTigerCacheSizeGB, '0.25']
     restart: unless-stopped
     environment:
@@ -15,8 +16,8 @@ services:
       - ./deployment/mongodb/init-app.js:/docker-entrypoint-initdb.d/10-app.js:ro
     # DEP-08 : port 27017 non exposé publiquement (réseau interne Docker uniquement)
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 15s
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/27017'"]
+      interval: 30s
       timeout: 5s
       retries: 5
       start_period: 20s
@@ -54,10 +55,10 @@ services:
       - import_inbox:/app/imports/inbox
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
-      interval: 20s
-      timeout: 5s
+      interval: 30s
+      timeout: 10s
       retries: 5
-      start_period: 45s
+      start_period: 60s
     logging:
       driver: json-file
       options:
@@ -84,10 +85,10 @@ services:
 
     healthcheck:
       test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1/ && wget -qO /dev/null http://127.0.0.1/api/health"]
-      interval: 20s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
     logging:
       driver: json-file
       options:

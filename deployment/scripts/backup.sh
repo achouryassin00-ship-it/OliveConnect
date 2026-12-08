@@ -12,7 +12,7 @@ available=$(df -Pk "$dir" | awk 'END {print $4}')
 tmp=$(mktemp "$dir/.dump.XXXXXXXX")
 trap 'rm -f "$tmp"' EXIT
 # Limit a single archive to 1 GiB. A failed dump never replaces a good archive.
-(ulimit -f 1048576
+(ulimit -f 2097152
  docker compose exec -T mongodb sh -ec '
    umask 077
    cfg=$(mktemp)

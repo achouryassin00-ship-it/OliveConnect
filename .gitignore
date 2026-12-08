@@ -21,3 +21,8 @@ target/
 .idea/
 .vscode/
 *.iml
+
+*.age
+*.pem
+*.key
+.env.*.private

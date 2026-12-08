@@ -1,4 +1,4 @@
-import { useCallback, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { useAuth } from "../../auth/context";
 import { LoginForm } from "../../components/LoginForm";
 import { PageHeading, Panel } from "../../components/ui";
@@ -81,6 +81,20 @@ function PlanningWorkspace({
           t.recolteIds.includes(h.id),
       ),
   );
+  const [order, setOrder] = useState("urgence");
+  const [harvestId, setHarvestId] = useState("");
+  const selected = eligible?.find((h) => h.id === harvestId) ?? eligible?.[0];
+  const pending =
+    data?.harvests
+      .filter((h) => h.statut === "DEMANDEE")
+      .sort((a, b) => {
+        const priority = Number(b.urgent) - Number(a.urgent);
+        const date = a.dateSouhaitee.localeCompare(b.dateSouhaitee);
+        return (
+          (order === "urgence" ? priority || date : date || priority) ||
+          a.reference.localeCompare(b.reference)
+        );
+      }) ?? [];
   function draft(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -137,45 +151,60 @@ function PlanningWorkspace({
         <>
           {manager && (
             <Panel title="Demandes à examiner">
-              {!data.harvests.some((h) => h.statut === "DEMANDEE") && (
-                <p>Aucune demande en attente.</p>
-              )}
-              {data.harvests
-                .filter((h) => h.statut === "DEMANDEE")
-                .map((h) => (
-                  <div key={h.id}>
-                    <p>
-                      {h.reference} · {h.vergerNom} · {h.dateSouhaitee} ·{" "}
-                      {h.quantiteEstimeeKg ?? "—"} kg estimés
-                    </p>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        save(
-                          () =>
-                            request(
-                              token,
-                              "/recoltes/" + h.id + "/transitions",
-                              { statutCible: "VALIDEE", version: h.version },
-                            ),
-                          "Demande validée.",
-                        )
-                      }
-                    >
-                      Approuver {h.reference}
-                    </button>
-                  </div>
-                ))}
+              <label>
+                Trier les demandes
+                <select
+                  value={order}
+                  onChange={(e) => setOrder(e.target.value)}
+                >
+                  <option value="urgence">
+                    Urgentes en premier, puis date souhaitée
+                  </option>
+                  <option value="date">
+                    Date souhaitée la plus proche, puis urgence
+                  </option>
+                </select>
+              </label>
+              {!pending.length && <p>Aucune demande en attente.</p>}
+              {pending.map((h) => (
+                <div key={h.id}>
+                  <p>
+                    {h.reference} · {h.vergerNom} · {h.dateSouhaitee} ·{" "}
+                    {h.quantiteEstimeeKg ?? "—"} kg estimés ·{" "}
+                    {h.urgent ? "Urgente" : "Normale"}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      save(
+                        () =>
+                          request(token, "/recoltes/" + h.id + "/transitions", {
+                            statutCible: "VALIDEE",
+                            version: h.version,
+                          }),
+                        "Demande validée.",
+                      )
+                    }
+                  >
+                    Approuver {h.reference}
+                  </button>
+                </div>
+              ))}
             </Panel>
           )}
           {manager && (
             <Panel title="Affecter les ressources">
-              {eligible?.length ? (
-                <form className="stack-form" onSubmit={draft}>
+              {selected && eligible ? (
+                <form key={selected.id} className="stack-form" onSubmit={draft}>
                   <label>
                     Collecte validée
-                    <select name="recolte" required>
+                    <select
+                      name="recolte"
+                      value={selected.id}
+                      onChange={(e) => setHarvestId(e.target.value)}
+                      required
+                    >
                       {eligible.map((h) => (
                         <option key={h.id} value={h.id}>
                           {h.reference} · {h.vergerNom}
@@ -185,15 +214,31 @@ function PlanningWorkspace({
                   </label>
                   <label>
                     Code de tournée
-                    <input name="code" minLength={2} maxLength={50} required />
+                    <input
+                      defaultValue={("T-" + selected.reference).slice(0, 50)}
+                      name="code"
+                      minLength={2}
+                      maxLength={50}
+                      required
+                    />
                   </label>
                   <label>
                     Début (heure de Tunis)
-                    <input type="datetime-local" name="debut" required />
+                    <input
+                      type="datetime-local"
+                      name="debut"
+                      defaultValue={selected.dateSouhaitee + "T07:00"}
+                      required
+                    />
                   </label>
                   <label>
                     Fin (heure de Tunis)
-                    <input type="datetime-local" name="fin" required />
+                    <input
+                      type="datetime-local"
+                      name="fin"
+                      defaultValue={selected.dateSouhaitee + "T12:00"}
+                      required
+                    />
                   </label>
                   <label>
                     Chef d’équipe
@@ -213,9 +258,14 @@ function PlanningWorkspace({
                         </legend>
                         {data.resources
                           .filter((r) => r.type === type)
-                          .map((r) => (
+                          .map((r, index) => (
                             <label key={r.id}>
-                              <input type="checkbox" name={type} value={r.id} />{" "}
+                              <input
+                                type="checkbox"
+                                defaultChecked={index === 0}
+                                name={type}
+                                value={r.id}
+                              />{" "}
                               {r.code} · {r.libelle}
                             </label>
                           ))}

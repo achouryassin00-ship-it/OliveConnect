@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, Link, useLocation } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { Dashboard } from "./pages/Dashboard";
 import { ModulePage } from "./pages/Modules";
+import { Administration } from "./pages/Administration";
 import { AuthPage } from "./pages/Auth";
 import { HelpPage } from "./pages/Help";
 import { HarvestPage } from "./features/harvests/HarvestPage";
@@ -64,7 +65,8 @@ export function App() {
             )
           }
         />
-        {["ressources", "statistiques", "administration"].map((module) => (
+        <Route path="administration" element={apiEnabled ? <Administration /> : <ModulePage module="administration" />} />
+        {["ressources", "statistiques"].map((module) => (
           <Route
             key={module}
             path={module}

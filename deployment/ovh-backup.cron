@@ -1,0 +1,3 @@
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+15 2 * * * ubuntu cd /home/ubuntu/oliveconnect && /usr/bin/systemd-cat -t oliveconnect-backup /usr/bin/sudo -n /bin/bash deployment/scripts/backup.sh

@@ -97,32 +97,46 @@ bash deployment/scripts/sync-ovh.sh --no-app
 
 ### Performance Test Commands
 
-Run from your **Mac**:
+#### From your Mac (quick checks)
 
+**1. Check that the main page is NOT cached (`no-store`)**
 ```bash
-# 1. Verify HTML is NOT cached (no-store)
-curl -sI https://olveconnect.cloud/ | grep -i cache-control
-
-# 2. Find current hashed JS asset and verify 1-year immutable cache + gzip compression
-ASSET=$(curl -s https://olveconnect.cloud/ | grep -oE '/assets/index-[^"]+\.js' | head -n1)
-echo "Testing asset: $ASSET"
-curl -sI -H "Accept-Encoding: gzip" "https://olveconnect.cloud${ASSET}" | grep -iE 'HTTP/|cache-control|content-encoding|vary'
-
-# 3. Verify missing asset returns 404 (not 200 index.html)
-curl -s -o /dev/null -w "Missing asset HTTP status: %{http_code}\n" https://olveconnect.cloud/assets/nonexistent-test.js
-
-# 4. Measure DNS, TCP, TLS, and TTFB timings
-curl -s -o /dev/null -w "DNS: %{time_namelookup}s | Connect: %{time_connect}s | TLS: %{time_appconnect}s | TTFB: %{time_starttransfer}s | Total: %{time_total}s\n" https://olveconnect.cloud/api/health
+curl -I https://olveconnect.cloud/
 ```
+- `-I` asks Nginx for the response headers only (without downloading the whole page).
+- **Expected:** `HTTP/1.1 200 OK` and `Cache-Control: no-store` (so users always get the newest `index.html` after a deploy).
 
-Run on the **VPS** (`ssh ubuntu@139.99.171.98`):
-
+**2. Check that JS/CSS assets ARE cached for 1 year and compressed with gzip**
 ```bash
-# Check container health & live RAM/CPU usage
+curl -I --compressed https://olveconnect.cloud/assets/index-BzJCPihn.js
+```
+*(If you rebuild the frontend later, check the new `.js` filename in `curl https://olveconnect.cloud/`.)*
+- `--compressed` tells the server *"my browser supports gzip"*.
+- **Expected:** `Cache-Control: public, max-age=31536000, immutable` and `Content-Encoding: gzip`.
+
+**3. Check that missing asset files return `404` (not a broken `200` page)**
+```bash
+curl -I https://olveconnect.cloud/assets/does-not-exist.js
+```
+- **Expected:** `HTTP/1.1 404 Not Found`.
+
+**4. Check response speed**
+```bash
+time curl -s https://olveconnect.cloud/api/health
+```
+- `time` measures how long the request took; `-s` hides the progress bar.
+- **Expected:** prints `{"status":"UP","mongodb":"UP"}` and total time (typically ~0.1–2s depending on VPS load).
+
+#### On the VPS (`ssh ubuntu@139.99.171.98`)
+
+**5. Check container health and RAM/CPU usage**
+```bash
 cd ~/oliveconnect
 sudo docker compose ps
 sudo docker stats --no-stream
 ```
+- `docker compose ps` shows if all 3 containers say `(healthy)`.
+- `docker stats --no-stream` prints a one-time snapshot of how much RAM and CPU each container uses (instead of streaming live).
 
 ---
 

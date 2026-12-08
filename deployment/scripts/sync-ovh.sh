@@ -56,6 +56,8 @@ echo "Applying Nginx configs on ${VPS_HOST} ..."
 ssh -o ControlMaster=no "${SSH_OPTS[@]}" "$VPS_HOST" "bash -s" <<EOF
 set -euo pipefail
 cd "${REMOTE_DIR}"
+sudo install -m 644 -o root -g root deployment/nginx/modsecurity.conf /etc/nginx/modsecurity.conf
+sudo install -m 644 -o root -g root deployment/nginx/modsecurity_includes.conf /etc/nginx/modsecurity_includes.conf
 sudo install -m 644 -o root -g root deployment/nginx/olveconnect.cloud.conf /etc/nginx/sites-available/olveconnect.cloud
 sudo ln -sfn /etc/nginx/sites-available/olveconnect.cloud /etc/nginx/sites-enabled/olveconnect.cloud
 sudo nginx -t
